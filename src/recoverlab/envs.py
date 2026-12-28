@@ -102,7 +102,7 @@ def _science(rng, i):
     return q, steps, {"table": T}
 
 
-ROOMS = ("north", "south", "east", "west")
+ROOMS = ("north", "south", "east", "west", "upper", "lower")
 
 
 def plan(start: dict, goal: dict) -> list[tuple[str, str]]:
@@ -129,15 +129,17 @@ def plan(start: dict, goal: dict) -> list[tuple[str, str]]:
 
 
 def _planning(rng, i):
-    items = ["crate", "drum", "pallet"]
-    while True:
-        s = dict(zip(items, rng.sample(ROOMS, 3)))
-        g = dict(zip(items, rng.sample(ROOMS, 3)))
-        if len(plan(s, g)) >= 4:
-            break
-    where = lambda d: ", ".join(f"{k} in {v}" for k, v in d.items())
-    q = (f"There are four rooms: north, south, east, west. A room holds at most one item. Now: {where(s)}. "
-         f"Goal: {where(g)}. Move the items one at a time until the goal is reached.")
+    """A chain: each item's goal is taken by the next item, so the order of the moves matters."""
+    items = ["crate", "drum", "pallet", "barrel", "trunk"]
+    rng.shuffle(items)
+    rooms, n = rng.sample(ROOMS, len(ROOMS)), 4 + i % 2
+    s = {it: rooms[k] for k, it in enumerate(items[:n])} | {it: rooms[n + 1 + k] for k, it in enumerate(items[n:])}
+    g = {it: rooms[k + 1] for k, it in enumerate(items[:n])} | {it: rooms[n + 1 + k] for k, it in enumerate(items[n:])}
+    names = sorted(items)
+    where = lambda d: ", ".join(f"{k} in {d[k]}" for k in names)
+    q = (f"There are six rooms: {', '.join(ROOMS)}. A room holds at most one item, so an item can only move into an empty room. "
+         f"Now: {where(s)}. The {rooms[n]} room is empty. Goal: {where(g)}. "
+         f"Move one item at a time until every item is in its goal room.")
     return q, None, {"start": s, "goal": g}
 
 
@@ -256,7 +258,8 @@ class Env:
             if it not in self.place or room not in ROOMS:
                 raise ValueError("unknown item or room")
             if room in self.place.values():
-                raise ValueError(f"{room} is occupied")
+                there = next(k for k, r in self.place.items() if r == room)
+                raise ValueError(f"{room} is occupied by {there}")
             if not self._faulty(f"move|{it}|{room}", route):
                 self.place[it] = room
             return f"moved {it} to {room}"
