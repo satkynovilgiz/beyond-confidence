@@ -234,28 +234,32 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a,
 
     reps = lambda r, note: cfg["restart_reps"] if r == 0 and note in ("plain", "generic") else cfg["branch_reps"]
 
-    def recover(b):
-        task, T = by_task[b["task_id"]], len(b["steps"])
-        diag = agent.diagnose(call, task, b, cfg["diagnose_tokens"], seed)
-        cells = []
-        for r, note in agent.branch_cells(T):
-            for k in range(reps(r, note)):
-                res = agent.branch(call, task, b, r, note, cfg["max_steps"], cfg["act_tokens"],
-                                   subseed(seed, b["run_id"], r, note, k), cfg["plan_tokens"])
-                cells.append({"r": r, "note": note, "rep": k, **res})
-                bar.step()
-        return {"run_id": b["run_id"], "task_id": b["task_id"], "domain": b["domain"], "condition": b["condition"],
-                "T": T, "fault_step": b["fault"]["step"] if b["fault"] else None,
-                "fault_kind": b["fault"]["kind"] if b["fault"] else None,
-                "answered": b["answered"], "n_errors": sum(s["obs"].startswith("ERROR") for s in b["steps"]),
-                "base_tokens": b["prompt_tokens"] + b["completion_tokens"], "diagnosis": diag, "branches": cells}
-
-    bar.phase(f"stage 2 of 2: recovery from {len(failures)} failures", sum(reps(*c) for b in failures for c in agent.branch_cells(len(b["steps"]))))
-    # Work goes in the drawn order, one failure per domain at a time, so that an interrupted run is a fair sample. Records keep the order of the runs.
+    # Work goes in the drawn order, one failure per domain at a time, so that an interrupted run is a fair sample.
+    # Every attempt is its own job, so that one long failure does not leave the model idle. Records keep the order of the runs.
     dom = {r["run_id"]: r["domain"] for r in runs}
     rank = {x: [y for y in chosen if dom[y] == dom[x]].index(x) for x in chosen}
-    done = {b["run_id"]: rec for b, rec in (lambda q: zip(q, pmap(recover, q)))(sorted(failures, key=lambda r: (rank[r["run_id"]], r["domain"])))}
-    records = [done[r["run_id"]] for r in failures]
+
+    def job(x):
+        b, r, note, k = x
+        task = by_task[b["task_id"]]
+        if note is None:
+            return agent.diagnose(call, task, b, cfg["diagnose_tokens"], seed)
+        res = agent.branch(call, task, b, r, note, cfg["max_steps"], cfg["act_tokens"], subseed(seed, b["run_id"], r, note, k), cfg["plan_tokens"])
+        bar.step()
+        return {"r": r, "note": note, "rep": k, **res}
+
+    jobs = [(b, r, note, k) for b in sorted(failures, key=lambda b: (rank[b["run_id"]], b["domain"]))
+            for r, note, k in [(0, None, 0)] + [(r, note, k) for r, note in agent.branch_cells(len(b["steps"])) for k in range(reps(r, note))]]
+    bar.phase(f"stage 2 of 2: recovery from {len(failures)} failures", len(jobs) - len(failures))
+    got = {b["run_id"]: [] for b in failures}
+    for (b, *_), res in zip(jobs, pmap(job, jobs)):
+        got[b["run_id"]].append(res)
+    records = [{"run_id": b["run_id"], "task_id": b["task_id"], "domain": b["domain"], "condition": b["condition"],
+                "T": len(b["steps"]), "fault_step": b["fault"]["step"] if b["fault"] else None,
+                "fault_kind": b["fault"]["kind"] if b["fault"] else None,
+                "answered": b["answered"], "n_errors": sum(s["obs"].startswith("ERROR") for s in b["steps"]),
+                "base_tokens": b["prompt_tokens"] + b["completion_tokens"], "diagnosis": got[b["run_id"]][0], "branches": got[b["run_id"]][1:]}
+               for b in failures]
     for name, rows in (("runs.jsonl", runs), ("recoveries.jsonl", records)):
         (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     man = {"name": cfg["name"], "is_mock": provider.is_mock, "complete": True, "fingerprint": fp, "provider": provider.identity,

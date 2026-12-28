@@ -71,7 +71,7 @@ Qwen3-14B (4-bit) solved 26 of 48 development tasks acting directly and 23 of 48
 
 The held-out test is the official gate, and it passed. The cost of the change: the tasks are easier than ordinary ones, so the study says less about agents that must work out the procedure themselves. The change was made before any recovery data were collected with this model.
 
-Before the full run started, Claude changed the order of the recovery work: failures are processed in the seeded random order, one per domain at a time, not task by task. The records are identical. If the free GPU session ends early, or a deadline comes first, the finished part is still a random sample. Any report on part of the failures must be called interim, state its size and say that the clock, not the results, set it.
+Before the full run started, Claude changed the order of the recovery work: failures are processed in the seeded random order, one per domain at a time, not task by task. Each recovery attempt is also a separate job, which keeps the GPU busy. In a test with the stand-in model, the calls and records were identical to those of the earlier code. If the free GPU session ends early, or a deadline comes first, the finished part is still a random sample. Any report on part of the failures must be called interim, state its size and say that the clock, not the results, set it.
 
 ## Problems found and fixed
 
