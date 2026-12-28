@@ -1,6 +1,6 @@
-# Pilot protocol, version 0.3
+# Pilot protocol, version 0.4
 
-Written before any model under study was called. It is fixed from the first full run on. The [decision log](DECISION_LOG.md) lists what changed from version 0.1 and why.
+Written before the full run. A setup test with the real model led to version 0.4; its tasks are not part of the study. The protocol is fixed from the first full run on. The [decision log](DECISION_LOG.md) lists what changed from version 0.1 and why.
 
 ## Question
 
@@ -24,7 +24,7 @@ If the pointer adds nothing, short tasks need a near-perfect diagnosis. If the p
 
 - 24 tasks in each of three domains: maths, science lookup and planning.
 - Five runs per task: clean, and one silent fault placed at a random call in the first or second half of the task, transient or persistent. A persistent fault returns if the agent repeats the same request on route A.
-- The calculator takes one operation per call, so a task cannot be collapsed into one step.
+- Each action starts with a short thought. The calculator takes two numbers and one operator, so a task cannot be collapsed into one step.
 - Up to 30 failed runs per domain, picked by a seeded random order.
 - One diagnosis per failure.
 - Branches: resume after every step with no note, with a general warning, or with a pointer to the suspected step (2 repeats each; 6 for a full restart); keep everything and reconsider (2 repeats).
@@ -77,9 +77,10 @@ Success, tokens, utility (success minus 0.02 per 1,000 tokens, with the full ran
 
 Go on to the main study only if:
 
-- at least half of clean runs succeed
+- at least 80% of clean runs succeed
 - at least 10 failures were studied in each domain
 - at least 80% of clean runs reach an answer
+- before the study, at least 80% of 48 fault-free practice tasks are solved, and 60% in each domain
 - at most 10% of steps are invalid
 - at least 80% of diagnoses are readable
 - a hand check of 20 failed runs finds no wrongly scored success

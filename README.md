@@ -9,7 +9,7 @@
 <a href="#citation"><b>Cite</b></a>
 </p>
 
-> **Status: working manuscript.** The decision model and the experiment software are complete. The language-model experiment has **not been run**, so this repository contains no experimental results.
+> **Status, 28 December 2026: model validation in progress.** The decision model and the experiment software are complete. Before the full experiment, a model must solve at least 80% of tasks that contain no fault. Qwen3-4B solved 18 of 48 and Qwen3-8B (4-bit) 17 of 48, so stronger settings are being tested. The full experiment has **not been run**, and this repository contains no experimental results. The [decision log](docs/DECISION_LOG.md) records every change. The posters show an earlier design and will be replaced.
 
 ## When an agent fails, should it diagnose or just restart?
 

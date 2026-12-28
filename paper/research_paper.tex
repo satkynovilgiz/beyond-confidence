@@ -24,7 +24,7 @@ Research on this second route has grown quickly. Methods now attribute failures 
 \item a decision model of recovery that separates three effects of a diagnosis (saved work, guidance and misdirection) and gives its break-even accuracy and highest worthwhile price (Section~\ref{sec:model});
 \item an analysis showing that the \emph{position} of a locator's mistakes, not only their number, determines its value;
 \item a candidate policy that decides whether to buy a diagnosis, and then resumes by expected value (Section~\ref{sec:policy});
-\item an open experimental framework that measures recovery from every step of a failed run at full token cost, with a protocol fixed before any model was called (Section~\ref{sec:protocol}).
+\item an open experimental framework that measures recovery from every step of a failed run at full token cost, with a protocol fixed before the full run (Section~\ref{sec:protocol}).
 \end{enumerate}
 
 \section{Related work}
@@ -133,7 +133,7 @@ H3 predicts that a simple baseline is hard to beat. If it holds throughout, the 
 
 \paragraph{Model.} The default is Qwen3-4B \citep{qwen3} with its thinking mode off, at temperature 0.7 for actions and 0 for diagnosis.
 
-\paragraph{Continuation rule.} The main study goes ahead only if at least 10 failures were studied per domain, 80\% of fault-free runs reach an answer and half succeed, at most 10\% of steps are invalid, 80\% of diagnoses are readable, and a hand check of 20 failed runs finds no scoring error.
+\paragraph{Continuation rule.} The main study goes ahead only if at least 10 failures were studied per domain, at least 80\% of fault-free runs reach the right answer, at most 10\% of steps are invalid, 80\% of diagnoses are readable, and a hand check of 20 failed runs finds no scoring error.
 
 \section{Experimental results}\label{sec:results}
 \IfFileExists{generated/results.tex}{\input{generated/results}}{\banner{\textbf{Pending.} No model has been evaluated under this protocol, so there are no results to report. Tables and figures will be generated directly from the recorded run.}}

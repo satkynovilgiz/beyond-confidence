@@ -37,6 +37,29 @@
 | Recovery attempts were stored as counts | No failure analysis or examples | Full trajectories and a reason for each failure |
 | A model that ignores the format would use the whole call limit | Wasted computing time | Early stop after the first attempts |
 
+## Setup test with the real model, 27 December 2026
+
+Qwen3-4B was run on a T4 GPU with version 0.2 (30 first attempts, 28 failed), then on 48 fault-free practice tasks. These runs checked the setup. They are not results, and their tasks are not used in the study.
+
+| Seen in the transcripts | Change in version 0.4 |
+| --- | --- |
+| Valid actions wrapped as `{"tool_call": {...}}` were rejected | Common wrappers are accepted |
+| Long formulas were sent again and again after an error | The calculator takes two numbers and one operator |
+| Steps were skipped, such as multiplying by the number of days | Each action starts with a short thought, as in ReAct |
+| Fault-free practice tasks solved: maths 8 of 16, science 3 of 16, planning 0 of 16 (before the last two changes) | A smoke test must pass before the full run; planning tasks are now chains with a named empty room |
+| 7,337 silent calls looked like a frozen program | Progress is printed, and the smoke test is smaller |
+
+With both changes in place, on 48 fault-free development tasks (not used in the study):
+
+| Model | Solved | Maths | Science | Planning |
+| --- | --- | --- | --- | --- |
+| Qwen3-4B, no reasoning mode | 18 of 48 | 6 of 16 | 2 of 16 | 10 of 16 |
+| Qwen3-8B, 4-bit, no reasoning mode | 17 of 48 | 10 of 16 | 2 of 16 | 5 of 16 |
+
+Neither meets the rule of 80%. A written plan, the reasoning mode and Qwen3-14B are being tested next.
+
+A model must solve at least 80% of fault-free tasks before the study (set by Ilgiz Satkynov), and at least 60% in each domain (added by Claude, open to change). The full run uses a new seed. The final practice test, the smoke test and the full run all use different tasks.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
