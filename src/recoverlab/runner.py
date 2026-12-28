@@ -20,7 +20,7 @@ from . import __version__, agent
 from .envs import DOMAINS, Env, Fault, make_tasks
 from .providers import make_provider
 
-DEFAULTS = {"tasks_per_domain": 24, "domains": list(DOMAINS), "seed": 20261227, "max_steps": 12, "act_tokens": 160,
+DEFAULTS = {"tasks_per_domain": 24, "domains": list(DOMAINS), "seed": 20261228, "max_steps": 12, "act_tokens": 220,
             "diagnose_tokens": 256, "branch_reps": 2, "restart_reps": 6, "max_failures_per_domain": 30, "workers": 1}
 
 

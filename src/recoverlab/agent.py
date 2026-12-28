@@ -8,7 +8,8 @@ from .envs import TOOL_DOC, Env, Fault, Task, replay
 from .providers import Request
 
 RULES = """Solve the task by using tools. Reply with exactly ONE JSON object and nothing else.
-Use one tool call per reply. Do not do arithmetic yourself; use calc when it is available.
+Begin it with a "thought" of one or two short sentences: what is still missing, and what this step does.
+Use one tool call per reply. If a result is an error, read it and change the request. Do not do arithmetic yourself; use calc when it is available.
 Tools:
 {tools}
 Route "A" is the normal route. Route "B" is an independent backup for the same tool.
@@ -16,7 +17,8 @@ When the task is complete, reply {finish}
 
 Task: {question}
 """
-FINISH = {"math": '{"answer": NUMBER}', "science": '{"answer": NUMBER}', "planning": '{"answer": "done"}'}
+FINISH = {"math": '{"thought": "...", "answer": NUMBER}', "science": '{"thought": "...", "answer": NUMBER}',
+          "planning": '{"thought": "...", "answer": "done"}'}
 
 GENERIC = ("Note: an earlier attempt at this task failed. Tools sometimes return a wrong result without an error. "
            "Check important results with route B.\n")

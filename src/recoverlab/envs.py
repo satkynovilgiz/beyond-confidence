@@ -37,9 +37,17 @@ def safe_eval(expr: str):
     return int(v) if isinstance(v, float) and v.is_integer() else v
 
 
-def one_operation(expr: str) -> bool:
-    """At most one operator, so that a calculation cannot be collapsed into a single step."""
-    return sum(isinstance(n, ast.BinOp) for n in ast.walk(ast.parse(expr.replace(",", "").strip(), mode="eval"))) <= 1
+def _number(x):
+    """A plain number, given as a number or as text such as '1,200'."""
+    if isinstance(x, bool) or not isinstance(x, (int, float, str)):
+        raise ValueError("a and b must be numbers")
+    try:
+        f = float(str(x).replace(",", ""))
+    except ValueError:
+        raise ValueError("a and b must be plain numbers, not formulas") from None
+    if not abs(f) < 1e12:
+        raise ValueError("number too large")
+    return int(f) if f.is_integer() else f
 
 
 @dataclass
@@ -55,7 +63,7 @@ class Task:
 # ---------- generation ----------
 
 def _math(rng, i):
-    n, p, k, d, g = rng.randint(12, 38), rng.randint(13, 47), rng.randint(3, 9), rng.randint(11, 29), rng.randint(2, 6)
+    n, p, k, d, g = rng.randint(12, 38), rng.randint(31, 58), rng.randint(3, 9), rng.randint(11, 24), rng.randint(2, 6)
     kind = i % 3
     if kind == 0:
         q = (f"A workshop makes {n} lamps a day for {k} days. It sells every lamp for {p} coins. "
@@ -153,13 +161,20 @@ def make_tasks(n_per_domain: int, seed: int, domains=DOMAINS) -> list[Task]:
     return [make_task(d, i, seed) for d in domains for i in range(n_per_domain)]
 
 
+_T = '"thought": "...", '
+_CALC = "calc, two numbers and one operator (+ - * /): {" + _T + '"tool": "calc", "a": 12, "op": "*", "b": 7, "route": "A"}'
 TOOL_DOC = {
-    "math": 'calc (one operation per call): {"tool": "calc", "expression": "12*7", "route": "A"}',
-    "science": ('lookup: {"tool": "lookup", "material": "NAME", "property": "density" | "heat_capacity" | "melting_point", "route": "A"}\n'
-                'calc (one operation per call): {"tool": "calc", "expression": "12*7", "route": "A"}'),
-    "planning": ('move: {"tool": "move", "item": "crate", "room": "north", "route": "A"}\n'
-                 'inspect (shows where every item really is): {"tool": "inspect"}'),
+    "math": _CALC,
+    "science": ("lookup: {" + _T + '"tool": "lookup", "material": "NAME", "property": "density" | "heat_capacity" | "melting_point", "route": "A"}\n' + _CALC),
+    "planning": ("move: {" + _T + '"tool": "move", "item": "crate", "room": "north", "route": "A"}\n'
+                 "inspect (shows where every item really is): {" + _T + '"tool": "inspect"}'),
 }
+
+
+def calc_action(expr: str) -> dict:
+    """'12*7' as the arguments of the calculator tool."""
+    a, op, b = re.fullmatch(r"\(?(-?[\d.]+)\)?([-+*/])\(?(-?[\d.]+)\)?", expr.replace(" ", "")).groups()
+    return {"a": float(a) if "." in a else int(a), "op": op, "b": float(b) if "." in b else int(b)}
 
 
 # ---------- execution ----------
@@ -197,7 +212,9 @@ class Env:
             return "ERROR: the reply was not one valid JSON action"
         try:
             return self._run(a)
-        except (KeyError, ValueError, TypeError, SyntaxError, ZeroDivisionError, OverflowError, AttributeError, RecursionError, MemoryError) as e:
+        except KeyError as e:
+            return f"ERROR: the field {e} is missing"
+        except (ValueError, TypeError, SyntaxError, ZeroDivisionError, OverflowError, AttributeError, RecursionError, MemoryError) as e:
             return f"ERROR: {type(e).__name__}: {str(e)[:120]}"
 
     def _faulty(self, key: str, route: str) -> bool:
@@ -223,11 +240,10 @@ class Env:
         if route not in ("A", "B"):
             raise ValueError("route must be A or B")
         if tool == "calc" and dom in ("math", "science"):
-            expr = str(a["expression"])
-            safe_eval(expr)
-            if not one_operation(expr):
-                raise ValueError("use one operation per call")
-            v, key = safe_eval(expr), "calc|" + re.sub(r"\s", "", expr)
+            x, op, y = _number(a["a"]), a["op"], _number(a["b"])
+            if op not in ("+", "-", "*", "/"):
+                raise ValueError("op must be one of + - * /")
+            v, key = safe_eval(f"({x}){op}({y})"), f"calc|{x}{op}{y}"
         elif tool == "lookup" and dom == "science":
             m, p = str(a["material"]).lower().strip(), str(a["property"]).lower().strip()
             if m not in self.t.data["table"] or p not in self.t.data["table"][m]:

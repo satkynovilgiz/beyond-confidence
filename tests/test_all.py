@@ -23,7 +23,7 @@ def expert(t, env, route="A"):
     v = []
     for s in t.data["steps"]:
         a = ({"tool": "lookup", "material": s[1], "property": s[2], "route": route} if isinstance(s, tuple)
-             else {"tool": "calc", "expression": s.format(*v), "route": route})
+             else {"tool": "calc", **envs.calc_action(s.format(*v)), "route": route})
         v.append(float(env.step(a))); v[-1] = int(v[-1]) if v[-1].is_integer() else v[-1]
         acts.append(a)
     return acts, v[-1]
@@ -59,7 +59,7 @@ def test_calculator():
     assert safe_eval("1,200*3") == 3600 and safe_eval("-(4+2)/3") == -2 and safe_eval("7/2") == 3.5
 
 def test_transient_and_persistent_faults():
-    a = {"tool": "calc", "expression": "6*7", "route": "A"}
+    a = {"tool": "calc", "a": 6, "op": "*", "b": 7, "route": "A"}
     b = {**a, "route": "B"}
     e = Env(MATH, Fault(1, "transient"))
     assert e.step(a) != "42" and e.step(a) == "42"
@@ -108,15 +108,17 @@ def test_bad_actions_are_reported_not_raised():
               {"tool": "inspect", "route": "Z"}):
         assert e.step(a).startswith("ERROR")
     e = Env(MATH)
-    for x in ("1/0", "(" * 150, None, "9999999*" * 20 + "1"):
-        assert isinstance(e.step({"tool": "calc", "expression": x}), str)
+    for x in ("(" * 150, None, "9" * 200, [1]):
+        assert e.step({"tool": "calc", "a": x, "op": "*", "b": 2}).startswith("ERROR")
     assert not e.success(None) and not e.success("abc") and not e.success([1])
 
 
-def test_a_calculation_takes_one_operation_per_call():
-    e = Env(MATH)
-    assert e.step({"tool": "calc", "expression": "2*3*4"}).startswith("ERROR")
-    assert e.step({"tool": "calc", "expression": "-5*3"}) == "-15" and e.step({"tool": "calc", "expression": "7"}) == "7"
+def test_the_calculator_takes_two_numbers():
+    e, c = Env(MATH), lambda a, op, b: {"thought": "x", "tool": "calc", "a": a, "op": op, "b": b}
+    assert e.step(c(-5, "*", 3)) == "-15" and e.step(c("1,200", "/", 2.5)) == "480"
+    for bad in (c("2*3", "*", 4), c(2, "**", 3), c(1, "/", 0), c(True, "+", 1), c(None, "+", 1), c("inf", "+", 1),
+                {"tool": "calc", "expression": "2*3"}):
+        assert e.step(bad).startswith("ERROR")
 
 
 def test_fault_positions_cover_the_run_and_cannot_be_guessed():

@@ -6,7 +6,7 @@ import math
 import random
 import re
 
-from .envs import plan
+from .envs import calc_action, plan
 from .providers import Request, Result
 
 
@@ -63,4 +63,4 @@ class Mock:
         e = s.format(*v)
         if rng.random() < self.slip:
             e = re.sub(r"\d+", lambda m: str(int(m[0]) + 1), e, count=1)
-        return {"tool": "calc", "expression": e, "route": route}
+        return {"tool": "calc", **calc_action(e), "route": route}
