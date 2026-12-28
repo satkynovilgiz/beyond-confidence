@@ -13,7 +13,6 @@ TASKS = make_tasks(12, 5)
 MATH = next(t for t in TASKS if t.domain == "math")
 PLAN = next(t for t in TASKS if t.domain == "planning")
 
-
 def expert(t, env, route="A"):
     acts = []
     if t.domain == "planning":
@@ -29,7 +28,6 @@ def expert(t, env, route="A"):
         acts.append(a)
     return acts, v[-1]
 
-
 # ---- environments ----
 @pytest.mark.parametrize("t", TASKS, ids=lambda t: t.task_id)
 def test_reference_solution_succeeds_and_faults_break_it(t):
@@ -40,6 +38,7 @@ def test_reference_solution_succeeds_and_faults_break_it(t):
         _, ans = expert(t, e)
         assert e.fault.step == 1 and not e.success(ans)
 
+# pysest done
 
 def test_math_answers_match_an_independent_calculation():
     import re
