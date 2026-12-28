@@ -10,13 +10,13 @@ After an agent fails, when is it worth paying to find the faulty step before rec
 
 A diagnosis can help in two ways: it saves redoing good steps, and it tells the agent what to avoid. It can also hurt, by costing tokens or pointing at the wrong step. With T steps of cost c, diagnosis price d and token value lambda, trusting a named step equals restarting when accuracy is
 
-    a* = 2 [s_restart - s_kept - lambda (c (T-1)/2 - d)] / (s_guided - s_kept) - 1
+    a* = [(s_restart - s_kept)/2 - lambda (c (T-1)/2 - d)] / [s_guided - (s_restart + s_kept)/2]
 
-- `s_restart`: success after a restart
-- `s_guided`: success after going back far enough, with the pointer
+- `s_restart`: success when the fault was removed without correct guidance
+- `s_guided`: success when the fault was removed and the right step was pointed out
 - `s_kept`: success when the faulty step was kept
 
-This assumes that the fault is equally likely at any step and that wrong guesses are spread evenly. `theory.py` implements it and the tests check it by simulation.
+This assumes that the fault is equally likely at any step and that wrong guesses are spread evenly. Proofs are in the supplement, and the tests check the formula.
 
 If the pointer adds nothing, short tasks need a near-perfect diagnosis. If the pointer raises success, a mediocre one can be enough. The pilot measures which case holds.
 

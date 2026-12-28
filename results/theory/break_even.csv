@@ -1,0 +1,6 @@
+case,T,c_ktok,d_ktok,lambda_per_ktok,s_restart,s_guided,s_kept,break_even_accuracy,max_price_ktok
+"6 short steps, no guidance gain",6,0.5,0.75,0.02,0.8,0.8,0.05,0.9733,1.25
+"6 short steps, guidance +20 pts",6,0.5,0.75,0.02,0.6,0.8,0.05,0.5579,11.25
+"6 short steps, guidance +40 pts",6,0.5,0.75,0.02,0.4,0.8,0.05,0.287,21.25
+"20 long steps, no guidance gain",20,3,4.5,0.005,0.8,0.8,0.05,0.68,28.5
+"20 long steps, guidance +20 pts",20,3,4.5,0.005,0.6,0.8,0.05,0.3263,68.5

@@ -1,0 +1,5 @@
+@font-face{font-family:Inter;src:local("Inter")}
+:root{--navy:#12305B;--teal:#0B7F86;--green:#3A9A5B;--fault:#C2502E;--grey:#5F6B7A;--pale:#E8EDF5;--palet:#E2F2F2;--paleg:#E6F4EA;--palef:#FBE9E3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,"DejaVu Sans",sans-serif;color:var(--navy);background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+b{font-weight:700}

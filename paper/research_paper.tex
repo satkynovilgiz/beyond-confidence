@@ -1,0 +1,151 @@
+\documentclass[10.5pt,a4paper]{extarticle}
+\input{common}
+\hypersetup{pdftitle={Beyond Confidence: Adaptive Verification and Error Recovery in Autonomous LLM Agents},pdfauthor={Ilgiz Satkynov}}
+\begin{document}
+\makehead{}
+\IfFileExists{generated/results.tex}{}{\banner{\textbf{Working manuscript.} The experiment in Section~\ref{sec:protocol} has not been run. Every number in Section~\ref{sec:model} is calculated from a decision model with assumed inputs. No statement here describes the measured behaviour of a language model.}\vspace{3mm}}
+
+\begin{abstract}\noindent
+When an autonomous language-model agent fails partway through a task, it can start again, or it can first spend tokens to find the step that went wrong. Much recent work improves how accurately that step is found. We ask when finding it is worth the price. We model recovery as a decision in which a diagnosis may save work, guide the next attempt, or mislead it, and we derive the accuracy at which a diagnosis breaks even with a restart. In the model, a diagnosis that only saves work on a short task must be nearly perfect, while one that also provides useful guidance can pay at moderate accuracy. We also show that accuracy alone does not determine value: two locators that are right equally often can lie on opposite sides of break-even, depending on where their mistakes fall. These results motivate a candidate policy that buys a diagnosis only when its expected benefit exceeds its price. We specify a controlled experiment that resumes failed runs from every step, charges all tokens, and compares every policy with restarts of equal cost. \IfFileExists{generated/abstract_results.tex}{\input{generated/abstract_results}}{The experiment has not yet been run.}
+\end{abstract}
+
+\section{Introduction}
+Tool-using agents work in chains: each step builds on the results of earlier ones \citep{react}. A single wrong result can therefore spoil everything after it. Tools make this worse, because a tool can return a plausible but wrong value without any error message.
+
+Once a run is known to have failed, the agent faces a choice (Figure~\ref{fig:overview}). A \emph{restart} needs no understanding of the failure, but it repeats good work and may repeat the mistake. A \emph{diagnosis} tries to name the faulty step, so that the agent can keep the good prefix and be warned about the problem. It costs tokens, and if it names the wrong step the agent may resume with the fault still in place.
+
+Research on this second route has grown quickly. Methods now attribute failures to steps \citep{whowhen,conformal}, roll agents back \citep{rir}, and learn which recovery action to take \citep{edgar,triage}. Yet the question that comes first is rarely tested: \textbf{should the agent pay for a diagnosis at all?} A survey of the field reports that repair methods seldom use located faults, and it calls for metrics based on repair rather than accuracy \citep{survey}.
+
+\begin{figure}[t]\centering\includegraphics[width=.92\linewidth]{fig1_overview.pdf}
+\caption{The choice after a failure. A correct diagnosis keeps good steps and guides the retry. A wrong one can keep the fault. A restart avoids both the price and the risk, but redoes everything.}\label{fig:overview}\end{figure}
+
+\paragraph{Contributions.} This manuscript offers:
+\begin{enumerate}
+\item a decision model of recovery that separates three effects of a diagnosis (saved work, guidance and misdirection) and gives its break-even accuracy and highest worthwhile price (Section~\ref{sec:model});
+\item an analysis showing that the \emph{position} of a locator's mistakes, not only their number, determines its value;
+\item a candidate policy that decides whether to buy a diagnosis, and then resumes by expected value (Section~\ref{sec:policy});
+\item an open experimental framework that measures recovery from every step of a failed run at full token cost, with a protocol fixed before any model was called (Section~\ref{sec:protocol}).
+\end{enumerate}
+
+\section{Related work}
+\paragraph{Finding the faulty step.} \citet{whowhen} introduced the task of naming the agent and step responsible for a failure, and found exact steps hard to identify. Later work gives sets of steps with coverage guarantees \citep{conformal}, or tests hypotheses by intervening and running again \citep{dover}. \citet{cuadebug} compare human and automatic diagnoses for repair; the human advantage was small, 2.1 points in one setting.
+
+\paragraph{Recovering from failure.} Agents can reflect on a failure and retry \citep{reflexion}, although language models often struggle to correct themselves without outside feedback \citep{huang,kamoi}. EDGAR \citep{edgar} is the closest system to ours. It trains a controller on branches run from one state and chooses between continuing, rolling back and restarting under matched budgets. Its controller does not choose whether to request a diagnosis, and the authors report no test with the true fault position. Trace Triage \citep{triage} and ARCHER \citep{archer} learn which recovery action to use. FIX \citep{fix} plans checks and repairs under a budget, starting from a verified fault. Rollback-Induced Reflection \citep{rir} chooses when and where to return, and outperforms restarting.
+
+\paragraph{Evaluation and cost.} \citet{energy} find that restarting can use less energy per solved task than resuming after early failures, with the reverse after late ones. \citet{same} show that the preferred recovery method changes with the price of tokens. \citet{monitor} show that an accurate failure monitor can still lower success. That result concerns \emph{when} to restart; ours concerns \emph{where} a fault lies and whether to look for it.
+
+\paragraph{Selective verification.} SeVRA \citep{sevra} predicts when verification will repair a single answer, and CAVEAT \citep{caveat} selects among verifiers by value of information, an idea due to \citet{howard}. Both judge answers. In a multi-step run there is also a decision about how much work to keep.
+
+\section{When is a diagnosis worth its price?}\label{sec:model}
+\subsection{Setting}
+A failed run has $T$ steps, each costing $c$ tokens to redo. Exactly one step $K$ caused the failure. To resume after step $r$ is to keep steps $1,\dots,r$ and redo the other $T-r$; $r=0$ is a restart. The new attempt succeeds with probability
+\begin{itemize}
+\item $\sg$ if the fault was removed and the agent was warned about the right step,
+\item $\sr$ if the fault was removed without correct guidance,
+\item $\sk$ if the faulty step was kept,
+\end{itemize}
+where $\sk<\sr\le\sg$. A solved task is worth 1 and a token is worth $\lambda$. A diagnosis costs $d$ tokens and names a step $G$. A pointer always refers to the step just after the resume point.
+
+\subsection{Break-even accuracy}
+\begin{proposition}\label{prop:be}
+Let $K$ be uniform on $\{1,\dots,T\}$. Let the diagnosis be right with probability $a$ and otherwise name any other step with equal probability. Resuming just before the named step and restarting have equal expected utility when
+\begin{equation}
+a^{*}=\frac{\tfrac12(\sr-\sk)-\lambda\left[\tfrac{c(T-1)}{2}-d\right]}{\sg-\tfrac12(\sr+\sk)} ,
+\end{equation}
+and resuming is better exactly when $a>a^{*}$.
+\end{proposition}
+The bracket is the expected net saving: half of the repeated work minus the price of the diagnosis. The denominator grows with the value of guidance. Table~\ref{tab:be} gives examples. If guidance adds nothing on a short task, the diagnosis must be right 97\% of the time. If correct guidance raises success by 20 points, 56\% is enough.
+
+\begin{table}[t]\centering\small
+\caption{Break-even accuracy and highest worthwhile price for assumed inputs, with $\sk=5\%$ and $d=1.5c$. Short steps cost 500 tokens with $\lambda=0.02$ per 1{,}000 tokens; long steps cost 3{,}000 tokens with $\lambda=0.005$. These are calculations, not measurements.}\label{tab:be}
+\begin{tabular}{lrrrr}\toprule
+Case & $\sr$ & $\sg$ & Accuracy needed & Highest price (tokens)\\\midrule
+6 short steps, no gain from guidance & 80\% & 80\% & 97\% & 1{,}250\\
+6 short steps, guidance adds 20 points & 60\% & 80\% & 56\% & 11{,}250\\
+6 short steps, guidance adds 40 points & 40\% & 80\% & 29\% & 21{,}250\\
+20 long steps, no gain from guidance & 80\% & 80\% & 68\% & 28{,}500\\
+20 long steps, guidance adds 20 points & 60\% & 80\% & 33\% & 68{,}500\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{proposition}\label{prop:price}
+Let $K$ be uniform and let $\lambda c(T-1)\le \sg-\sk$. A diagnosis of any accuracy, used in any way to choose one resume point, can beat a restart only if
+\begin{equation}
+d<\frac{c(T-1)}{2}+\frac{\sg-\sr}{\lambda}.
+\end{equation}
+\end{proposition}
+The first term is saved work, the second the worth of guidance in tokens. When tokens are cheap, the second dominates: on short tasks a diagnosis has to earn its price through guidance. Figure~\ref{fig:be} shows how quickly the required accuracy falls as guidance becomes more useful. Proofs are in the supplement.
+
+\begin{figure}[t]\centering\includegraphics[width=.52\linewidth]{fig4_break_even.pdf}
+\caption{Accuracy at which trusting a diagnosis equals restarting, against the success gained from correct guidance. Assumed inputs: $\sr=50\%$, $\sk=5\%$, $d=1.5c$; 6 steps of 500 tokens and 10 steps of 1{,}000 tokens at $\lambda=0.02$ per 1{,}000 tokens; 20 steps of 3{,}000 tokens at $\lambda=0.005$. Calculated from Proposition~\ref{prop:be}.}\label{fig:be}\end{figure}
+
+\subsection{Where to resume}
+A diagnosis usually gives a belief over steps, $q_k=P(K=k\mid G)$, rather than a single name. Write $g=\sg-\sr$ and $\Delta=\sr-\sk$.
+\begin{proposition}\label{prop:where}
+Keeping one more step, by resuming after $r$ instead of $r-1$, raises expected utility exactly when
+\begin{equation}
+\lambda c+g\,(q_{r+1}-q_r)>\Delta\,q_r .
+\end{equation}
+\end{proposition}
+Without a gain from guidance, a single step is worth keeping if its fault probability is below $\lambda c/\Delta$. The best resume point thus depends on the token price. Always trusting the most likely step, or always returning far enough for a fixed coverage such as 80\%, ignores that price.
+
+\subsection{Accuracy does not determine value}
+Figure~\ref{fig:pat} compares three resume rules under three patterns of mistakes, holding the chance of naming the right step fixed. At 50\% accuracy, trusting the named step gains 2.3 points over a restart when mistakes are spread evenly, and \emph{loses} 7.6 points when they fall after the true fault. The second pattern is plausible in practice: it is what happens when a symptom is blamed instead of its cause. A rule that knows the pattern and resumes by expected value gains 2.3 and 5.0 points in these two cases, because mistakes that fall late still say how far back to go. Accuracy on the exact step can therefore rank two locators wrongly for recovery.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig5_error_patterns.pdf}
+\caption{Expected utility minus a restart for three resume rules, calculated exactly. Panels differ only in where wrong guesses fall. Assumed inputs: $T=10$, $c=1{,}000$ tokens, $d=1{,}500$ tokens, $\lambda=0.02$ per 1{,}000 tokens, $\sg=80\%$, $\sr=60\%$, $\sk=5\%$. The expected-value rule knows the locator's error pattern, so it is a best case. With a true fault at the last step, no later step exists and ``after the fault'' mistakes are spread over earlier steps.}\label{fig:pat}\end{figure}
+
+\section{Candidate policy}\label{sec:policy}
+The analysis suggests two decisions: whether to buy a diagnosis, and where to resume (Figure~\ref{fig:policy}, Algorithm~\ref{alg}). Both rest on predicted recovery outcomes. A logistic model estimates the chance of success of each resume point from the belief over steps, the share of work kept, the note given to the agent, the length of the run and its visible errors. A ridge regression, using only what is known before a diagnosis, predicts how much utility the diagnosis would add. Neither model is given the true fault position. We make no claim that this policy improves on simpler ones. That is what the experiment tests.
+
+\begin{figure}[t]\centering\includegraphics[width=.9\linewidth]{fig3_policy.pdf}
+\caption{Candidate policy. The first decision is whether to look for the fault at all.}\label{fig:policy}\end{figure}
+
+\begin{algorithm}[t]\small\caption{Recovery with an optional diagnosis}\label{alg}
+\begin{algorithmic}[1]
+\Require failed run $\tau$ with $T$ steps, token value $\lambda$, outcome models $\hat s_0,\hat s_1$, gain model $\hat h$
+\State $a_0\gets\arg\max_{a}\;\hat s_0(a,\tau)-\lambda\,\widehat{\mathrm{cost}}(a)$ over actions that need no diagnosis
+\If{$\hat h(\tau)\le 0$} \Return $a_0$ \Comment{$\hat h$ predicts the net gain, price included}
+\EndIf
+\State pay $d$ and obtain the belief $q$ over steps
+\State \Return $\arg\max_{(r,\text{note})}\;\hat s_1(r,\text{note},q,\tau)-\lambda\,\widehat{\mathrm{cost}}(r)$
+\end{algorithmic}\end{algorithm}
+
+\section{Experimental protocol}\label{sec:protocol}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig2_pipeline.pdf}
+\caption{Pilot protocol. Each failed run is resumed from every step, so all policies are compared on the same recorded branches.}\label{fig:pipe}\end{figure}
+
+\paragraph{Tasks and faults.} The pilot has 36 original tasks: 12 each in arithmetic, science lookup and planning. Each needs at least four tool calls and has an exact check. Every task is run once without a fault and four times with one silent fault, which is early or late, and transient or persistent. A persistent fault returns whenever the agent repeats the same request on the normal route. An independent backup route is always correct, so recovery is always possible.
+
+\paragraph{Branches.} Up to 15 failed runs per domain are diagnosed once (Figure~\ref{fig:pipe}). Each is then resumed after every step, with and without a pointer to the next step, twice per cell. A restart, and a restart with a general warning that names no step, are repeated six times. Recorded branches let us replay any policy, and any locator of a chosen accuracy, on identical data.
+
+\paragraph{Baselines.} Policies without a diagnosis are: stop, restart, restart with a general warning, keep everything and reconsider, and redo the last step. Policies with one are: trust the most likely step, return to 80\% coverage, and learned value with a diagnosis every time. The true fault step and the best action per failure serve as references.
+
+\paragraph{Hypotheses.}
+\begin{description}[leftmargin=2.2em,style=sameline,font=\sffamily\bfseries\color{navy}]
+\item[H1] The accuracy a diagnosis needs depends on task length and token price.
+\item[H2] Most of its benefit comes from guidance, not saved work.
+\item[H3] On short tasks, a restart with a general warning matches diagnosis at equal cost.
+\item[H4] Buying diagnoses selectively beats both always and never buying them.
+\end{description}
+H3 predicts that a simple baseline is hard to beat. If it holds throughout, the practical conclusion is negative: do not diagnose, restart.
+
+\paragraph{Measures and statistics.} The main measure is utility: success minus $\lambda=0.02$ per 1{,}000 tokens, with the range 0 to 0.1 reported. We also compare each policy with repeated restarts of equal cost. Learned policies are scored on tasks they were not trained on, and separately on a domain they were not trained on. Intervals are 95\% percentile bootstrap intervals \citep{efron} over tasks. They leave out variation from refitting the policies.
+
+\paragraph{Model.} The default is Qwen3-4B \citep{qwen3} with its thinking mode off, at temperature 0.7 for actions and 0 for diagnosis.
+
+\paragraph{Continuation rule.} The main study goes ahead only if at least 10 failures were studied per domain, 80\% of fault-free runs reach an answer, at most 10\% of steps are invalid, 80\% of diagnoses are readable, and a hand check of 20 failed runs finds no scoring error.
+
+\section{Experimental results}\label{sec:results}
+\IfFileExists{generated/results.tex}{\input{generated/results}}{\banner{\textbf{Pending.} No model has been evaluated under this protocol, so there are no results to report. Tables and figures will be generated directly from the recorded run.}}
+
+\section{Limitations}
+The model assumes one fault per run, equal step costs, a single recovery attempt and known success rates. Real failures can have several causes, or none that can be tied to a step \citep{dover}. The pilot uses one small model, short tasks and injected faults, which are cleaner than natural ones. An exact checker tells the agent that it has failed; detecting failure without one is a separate problem. At most 45 failures will be studied. For a rate near 50\%, that alone gives a margin of about 15 points either way before allowing for related tasks, so only large effects can be seen.
+
+\section{Conclusion}
+Finding the faulty step is a means, not an end. Our analysis indicates that its worth depends on the guidance it provides, on what a restart would cost, and on where its mistakes fall, and that accuracy alone can mislead. Whether these conclusions hold for real agents is an empirical question, which the protocol above is designed to answer.
+
+\section*{Reproducibility and AI assistance}
+Code, tasks, tests and figure scripts: \url{https://github.com/satkynovilgiz/beyond-confidence}. Ilgiz Satkynov set the research theme, scope, target domains and integrity rules, and is responsible for the work. Claude, an AI system by Anthropic, assisted with the literature search, the gap analysis, the decision model, the protocol, the code, the figures and the drafting of this manuscript. Several cited papers were read through automatic tools; the supplement lists how each was read. ``Cohere Labs Community'' states community affiliation. It does not imply endorsement, employment, funding or review by Cohere or Cohere Labs.
+
+{\small\setlength{\bibsep}{3pt}\bibliographystyle{plainnat}\bibliography{references}}
+\end{document}

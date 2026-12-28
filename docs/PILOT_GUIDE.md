@@ -1,5 +1,21 @@
 # Running the pilot
 
+## What you need
+
+Choose one:
+
+| | GPU (recommended) | Hosted model |
+| --- | --- | --- |
+| Hardware | One NVIDIA GPU, about 12 GB of memory or more; a 16 GB T4 should fit | None |
+| Disk | About 20 GB, including roughly 8 GB for the model | Under 1 GB |
+| Model | Qwen/Qwen3-4B | Qwen3-4B or a similar model behind an OpenAI-compatible address |
+| Key | None | An API key, kept in an environment variable |
+| Internet | Hugging Face and PyPI | The provider |
+| Use | About 12,000 short calls | 5-6 million tokens, hard stop at 12 million |
+| Cost | Free on a free notebook, if one is available | About 1.00-1.30 USD at 0.20 USD per million tokens |
+
+The simplest route is `notebooks/run_pilot.ipynb` in a GPU notebook such as Google Colab.
+
 ## 1. Start a model
 
 **GPU machine or notebook (recommended, about 12 GB of GPU memory or more)**
@@ -41,7 +57,16 @@ recoverlab analyze runs/pilot-qwen3-4b
 
 If it stops, repeat the command. Keep the whole run folder.
 
-## 4. Decide
+## 4. Put the results in the paper
+
+```bash
+python paper/make_results.py runs/pilot-qwen3-4b
+paper/build.sh
+```
+
+Check the generated section against `report.md` and write the interpretation yourself.
+
+## 5. Decide
 
 Read `report.md` and apply the go or no-go rules in [PROTOCOL.md](PROTOCOL.md). Do not tune prompts on these tasks and then report the same tasks as a test.
 

@@ -1,0 +1,92 @@
+\documentclass[10.5pt,a4paper]{extarticle}
+\input{common}
+\usepackage{fancyvrb,longtable}
+\hypersetup{pdftitle={Supplementary material: Beyond Confidence},pdfauthor={Ilgiz Satkynov}}
+\renewcommand{\thesection}{S\arabic{section}}\renewcommand{\thetable}{S\arabic{table}}\renewcommand{\thefigure}{S\arabic{figure}}
+\begin{document}
+\makehead{{\noindent\sffamily\Large\color{navy} Supplementary material\par}\vspace{2mm}}
+\IfFileExists{generated/results.tex}{}{\banner{\textbf{Working version.} The experiment has not been run. This document gives proofs and the full protocol.}\vspace{3mm}}
+
+\section{Proofs}
+Notation follows the paper. $K$ is the faulty step and $G$ the named step. Resuming after step $r$ costs $\lambda c(T-r)$. The probabilities satisfy $\sk<\sr\le\sg$.
+
+\paragraph{Proof of Proposition 1.} A restart has utility $\sr-\lambda cT$. Trusting the named step means resuming after $r=G-1$. If $G=K$, which has probability $a$, the attempt succeeds with probability $\sg$. If $G\ne K$, the pair $(G,K)$ is uniform over ordered pairs of different steps, so $G<K$ and $G>K$ are equally likely. In the first case the fault is removed but the pointer is wrong, giving $\sr$; in the second the fault is kept, giving $\sk$. The named step $G$ is itself uniform, so the expected number of redone steps is $E[T-G+1]=(T+1)/2$. The expected utility is
+\[ a\,\sg+\tfrac{1-a}{2}(\sr+\sk)-\lambda\left[\tfrac{c(T+1)}{2}+d\right]. \]
+Subtracting the utility of a restart gives
+\[ a\left[\sg-\tfrac12(\sr+\sk)\right]-\tfrac12(\sr-\sk)+\lambda\left[\tfrac{c(T-1)}{2}-d\right]. \]
+The coefficient of $a$ is positive because $\sg\ge\sr>\sk$. The expression is therefore increasing in $a$ and is zero at $a^{*}$. \hfill$\square$
+
+\paragraph{Proof of Proposition 2.} No belief can do better than knowing $K$. With $K$ known, resuming after $r\ge K$ has utility $\sk-\lambda c(T-r)\le\sk-\lambda c$ for $r\le T-1$. Resuming after $K-1$ has utility
+\[\sg-\lambda c(T-K+1)\ \ge\ \sg-\lambda cT\ \ge\ \sk-\lambda c,\]
+where the last step uses $\lambda c(T-1)\le\sg-\sk$. Resuming before $K-1$ costs more and succeeds no more often. So $r=K-1$ is best, with mean utility $\sg-\lambda c(T+1)/2$ before the price $\lambda d$. This exceeds $\sr-\lambda cT$ only if $\sg-\sr+\lambda c(T-1)/2>\lambda d$. \hfill$\square$
+
+\paragraph{Proof of Proposition 3.} The expected utility of resuming after $r$, with a pointer to step $r+1$, is
+\[U(r)=\sk+\Delta\,P(K>r)+g\,q_{r+1}-\lambda c(T-r).\]
+Since $P(K>r)=P(K>r-1)-q_r$, we get $U(r)-U(r-1)=\lambda c+g(q_{r+1}-q_r)-\Delta q_r$. \hfill$\square$
+
+\paragraph{Numerical checks.} The test suite compares the formulas with exact enumeration and with simulations of 200{,}000 runs. The largest accepted difference from simulation is 0.005 in utility.
+
+\section{Error patterns}
+For true step $k$ and accuracy $a$, the locator names $k$ with probability $a$. The remaining $1-a$ is shared as follows.
+\begin{itemize}
+\item \textbf{Even:} equally over all other steps.
+\item \textbf{Near:} in proportion to $e^{-|j-k|}$.
+\item \textbf{After:} in proportion to $e^{-|j-k|}$ over later steps only. If $k=T$, there is no later step and earlier steps are used.
+\end{itemize}
+The expected-value rule uses the exact posterior for the pattern. A real policy has to estimate it.
+
+\section{Tasks}
+\begin{table}[h]\centering\small\caption{Pilot domains.}
+\begin{tabularx}{\linewidth}{lXXl}\toprule Domain & Example & Tools & Success\\\midrule
+Arithmetic & Profit of a workshop after materials and rent & \texttt{calc} & Exact number\\
+Science lookup & Energy to heat a block of a fictional material to its melting point & \texttt{lookup}, \texttt{calc} & Exact number\\
+Planning & Rearrange three items in four rooms, one item to a room & \texttt{move}, \texttt{inspect} & Final state\\\bottomrule\end{tabularx}\end{table}
+Numbers and materials are generated, so the exact tasks cannot be in training data, although the problem types are common. Every reference solution needs at least four tool calls.
+
+\section{Faults}
+\begin{itemize}
+\item A fault fires on the first eligible route-A call (\emph{early}) or on the call before last in the reference solution (\emph{late}).
+\item In arithmetic and lookup tasks the returned number is changed. In planning tasks a move reports success but does nothing.
+\item A \emph{transient} fault affects one call. A \emph{persistent} fault affects every identical request on route A.
+\item Route B never fails. The agent is told that it is an independent backup.
+\end{itemize}
+When a run is resumed, the state is rebuilt by replaying the kept steps, including any fault among them.
+
+\section{Prompts}
+The exact text is in \texttt{src/recoverlab/agent.py}. The main messages are:
+\begin{description}
+\item[Diagnosis.] ``For each step, estimate the probability that it is the FIRST step that went wrong.'' The reply is a JSON object with one number per step and one for the final answer.
+\item[Pointer.] ``The step taken at this point was judged to be the cause [\dots] That result may be wrong, or the step may be a mistake. Choose the next step carefully. If you repeat this request, use route B.''
+\item[General warning.] ``An earlier attempt at this task failed. Tools sometimes return a wrong result without an error. Check important results with route B.''
+\end{description}
+
+\section{Settings}
+\begin{table}[h]\centering\small\caption{Pilot settings.}
+\begin{tabular}{ll}\toprule Setting & Value\\\midrule
+Tasks per domain & 12\\Runs per task & 5 (1 clean, 4 with a fault)\\Steps per attempt & at most 10\\Tokens per action, per diagnosis & 160, 256\\
+Failures studied per domain & at most 15, in a seeded random order\\Repeats per branch & 2 (6 for restarts)\\Temperature & 0.7 for actions, 0 for diagnosis\\
+Seed & 20261227\\Hard limits & 16{,}000 calls, 12 million tokens\\\bottomrule\end{tabular}\end{table}
+Cost is prompt plus completion tokens. Results are also computed with prompt tokens weighted by 0 and by 0.1, because servers can cache repeated prompts.
+
+\section{Statistical analysis}
+\begin{itemize}
+\item \textbf{Intervals:} 95\% percentile bootstrap over tasks with 2{,}000 resamples. All failures of one task are resampled together.
+\item \textbf{Learned policies:} five-fold cross-fitting by task, then leaving out one domain at a time.
+\item \textbf{Controlled accuracy:} for accuracy $a$, outcomes are averaged over the recorded branches with weight $a$ on the true step and $(1-a)/(T-1)$ on each other step. The model's own diagnosis price is charged.
+\item \textbf{Equal cost:} restarts are drawn without replacement from the recorded ones until one succeeds or the budget runs out. A final attempt that is only partly funded counts in proportion.
+\item \textbf{Best action per failure:} chosen on half of the repeats and scored on the other half, so that lucky repeats do not inflate it.
+\end{itemize}
+The pilot is exploratory. No multiple-testing correction is applied and no claim of significance will be made from it.
+
+\section{How the literature was read}
+Searches of two scholarly indexes and the web were made on 27 December 2026. Preprints from the last few weeks may be missing.
+\begin{longtable}{p{.52\linewidth}p{.4\linewidth}}\caption{Reading depth. Automatic readers report on a page and can make mistakes; exact numbers should be checked against the paper.}\\\toprule Paper & Read as\\\midrule\endfirsthead\toprule Paper & Read as\\\midrule\endhead
+\citet{edgar}; \citet{triage}; \citet{fix}; \citet{cuadebug}; \citet{conformal} & Full text, automatic reader\\
+\citet{rir}; \citet{survey}; \citet{sevra} & Most of the text, automatic reader\\
+\citet{caveat} & Main text, automatic reader; appendix missing\\
+\citet{energy}; \citet{same} & Excerpts\\
+\citet{monitor}; \citet{archer}; \citet{dover} & Summary from a paper index\\
+\citet{whowhen}; \citet{react}; \citet{reflexion}; \citet{huang}; \citet{kamoi}; \citet{qwen3}; \citet{howard}; \citet{efron} & Abstract or record only\\\bottomrule\end{longtable}
+
+{\small\setlength{\bibsep}{3pt}\bibliographystyle{plainnat}\bibliography{references}}
+\end{document}

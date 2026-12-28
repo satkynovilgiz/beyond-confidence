@@ -1,52 +1,103 @@
-# Beyond Confidence: Adaptive Verification and Error Recovery in Autonomous LLM Agents
+<p align="center"><img src="assets/banner.png" alt="Beyond Confidence: Adaptive Verification and Error Recovery in Autonomous LLM Agents. Ilgiz Satkynov, Cohere Labs Community" width="100%"></p>
 
-Ilgiz Satkynov, Cohere Labs Community
+<p align="center">
+<a href="paper/research_paper.pdf"><b>Paper</b></a> ·
+<a href="paper/supplementary_material.pdf"><b>Supplement</b></a> ·
+<a href="poster/poster_A0_landscape.pdf"><b>A0 poster</b></a> ·
+<a href="poster/poster_linkedin.png"><b>LinkedIn poster</b></a> ·
+<a href="notebooks/run_pilot.ipynb"><b>Run the pilot</b></a> ·
+<a href="#citation"><b>Cite</b></a>
+</p>
 
-**Status: pilot not yet run. This repository contains no experimental results.**
+> **Status: working manuscript.** The decision model and the experiment software are complete. The language-model experiment has **not been run**, so this repository contains no experimental results.
 
-When an agent fails partway through a task, it can restart, go back to an earlier step, or first pay for a diagnosis of where things went wrong. This project asks **when finding the faulty step is worth its cost**, compared with restarting for the same number of tokens.
+## When an agent fails, should it diagnose or just restart?
 
-"Cohere Labs Community" describes community affiliation. It does not imply endorsement, employment, funding or peer review.
+An autonomous agent that fails partway through a task can start again. Or it can first spend tokens to find the step that went wrong. Recent methods find that step more and more accurately. This project asks what the accuracy is worth.
 
-## Quick start
+![A failed six-step run and three ways to recover](figures/fig1_overview.png)
 
-Python 3.10 or newer. No GPU is needed for the tests.
+## Objectives
+
+1. Measure how recovery depends on the accuracy of a diagnosis, with its price included.
+2. Separate the benefit of saved work from the benefit of guidance.
+3. Compare every method with simple restarts that cost the same.
+4. Test a policy that buys a diagnosis only when it is worth it.
+
+## What the decision model shows
+
+These are calculations with assumed inputs, not measurements.
+
+| Case | Accuracy a diagnosis needs to match a restart |
+| --- | ---: |
+| 6 short steps, guidance adds nothing | 97% |
+| 6 short steps, guidance adds 20 points of success | 56% |
+| 20 long steps, guidance adds nothing | 68% |
+| 20 long steps, guidance adds 20 points of success | 33% |
+
+**Accuracy alone does not settle it.** At 50% accuracy, trusting the named step gains 2.3 points over a restart when mistakes are spread evenly. It loses 7.6 points when they fall after the true fault.
+
+![Utility against accuracy for three patterns of mistakes](figures/fig5_error_patterns.png)
+
+## Method
+
+![Experiment pipeline](figures/fig2_pipeline.png)
+
+Each failed run is resumed from every step. All policies are then compared on the same recorded branches, and any locator of a chosen accuracy can be replayed.
+
+![Candidate policy](figures/fig3_policy.png)
+
+## Experimental results
+
+**None yet.** When the pilot is complete, its tables and figures will be generated from the recorded run and placed in [`results/`](results/). Mock and partial runs are refused by the reporting scripts.
+
+## Reproduce
+
+**Tests and analysis** need Python 3.10 or newer and no GPU:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 pytest
-recoverlab run --config configs/mock.yaml --out runs/mock-check
-recoverlab analyze runs/mock-check                   # stamped MOCK, never a result
+recoverlab run --config configs/mock.yaml --out runs/mock-check   # software test, never a result
 ```
 
-For the real pilot, follow [docs/PILOT_GUIDE.md](docs/PILOT_GUIDE.md).
+**The pilot** needs a GPU with about 12 GB of memory, or a hosted model. Open [`notebooks/run_pilot.ipynb`](notebooks/run_pilot.ipynb) in a GPU notebook, or follow the [pilot guide](docs/PILOT_GUIDE.md).
 
-## How it works
+**Figures, paper and posters:**
 
-1. An agent attempts maths, science and planning tasks with tools. Some tool results are silently wrong.
-2. Every failed run is diagnosed once: the model states how likely each step is to be the cause.
-3. The run is then resumed from **every** step, with and without a pointer to the suspected step, and restarted from scratch several times.
-4. All recovery policies are compared on these same recorded branches, with the diagnosis price included.
+```bash
+python figures/make_figures.py
+paper/build.sh
+poster/build.sh
+```
 
-| Path | Contents |
+## Repository
+
+| Folder | Contents |
 | --- | --- |
-| `src/recoverlab/envs.py` | Tasks, tools, silent faults, exact checks and state replay |
-| `src/recoverlab/agent.py` | Agent loop, prompts, diagnosis and branching |
-| `src/recoverlab/runner.py` | Resumable, limited, parallel data collection |
-| `src/recoverlab/policies.py` | Baselines, the candidate method and cost accounting |
-| `src/recoverlab/theory.py` | Break-even model for diagnosis |
-| `src/recoverlab/analyze.py` | Metrics, intervals and report |
-| `docs/` | Novelty, protocol, pilot guide and decision log |
+| [`paper/`](paper/) | Paper and supplement in PDF and LaTeX, bibliography |
+| [`poster/`](poster/) | A0 landscape and LinkedIn posters, with editable sources |
+| [`figures/`](figures/) | Diagrams and charts in PDF, SVG and PNG, with their code |
+| [`results/`](results/) | Decision-model tables; experimental results when available |
+| [`docs/`](docs/) | [Protocol](docs/PROTOCOL.md), [novelty analysis](docs/NOVELTY.md), [pilot guide](docs/PILOT_GUIDE.md), [decision log](docs/DECISION_LOG.md), [branding](docs/BRANDING.md) |
+| `src/`, `tests/`, `configs/` | Experiment software |
 
-## Safeguards
+## Citation
 
-- Mock runs need `mock` in the folder name, and their reports carry a warning.
-- Correct answers and fault positions are never sent to a real model.
-- Runs stop at a call and token limit and resume without paying twice.
-- Analysis refuses files that were edited after the run.
-- All tools are simulated. The calculator accepts arithmetic only.
+```bibtex
+@misc{satkynov2026beyondconfidence,
+  title  = {Beyond Confidence: Adaptive Verification and Error Recovery in Autonomous {LLM} Agents},
+  author = {Satkynov, Ilgiz},
+  year   = {2026},
+  note   = {Working manuscript. Cohere Labs Community},
+  url    = {https://github.com/satkynovilgiz/beyond-confidence}
+}
+```
 
-## Licence
+## Author and acknowledgements
 
-Apache-2.0.
+**Ilgiz Satkynov**, Cohere Labs Community. The affiliation describes community membership. It does not imply endorsement, employment, funding or review by Cohere or Cohere Labs.
+
+**AI assistance:** Claude, by Anthropic, assisted with the literature search, decision model, protocol, code, figures and drafting. The author set the direction and is responsible for the work. See the [decision log](docs/DECISION_LOG.md).
+
+Code is released under [Apache-2.0](LICENSE).

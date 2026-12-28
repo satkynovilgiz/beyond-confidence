@@ -120,18 +120,38 @@ def test_parse_posterior():
 
 
 # ---- theory ----
-@pytest.mark.parametrize("T,acc,c,d,lam,sr", [(6, .5, 1, 1, .05, .8), (10, .8, 1, 2, .08, .6), (4, .3, 2, .5, .02, .4)])
-def test_theory_matches_simulation(T, acc, c, d, lam, sr):
-    s = theory.simulate(T, acc, c, d, lam, .8, .1, sr)
-    gap = (acc - theory.break_even_accuracy(T, c, d, lam, .8, .1, sr)) * (.8 - .1) / 2
-    assert s["trust"] - s["restart"] == pytest.approx(gap, abs=.006)
+@pytest.mark.parametrize("T,acc,c,d,lam,sg,sr", [(6, .5, 1, 1, .05, .8, .8), (10, .8, 1, 2, .08, .9, .6), (4, .3, 2, .5, .02, .8, .4)])
+def test_theory_matches_simulation(T, acc, c, d, lam, sg, sr):
+    sim = theory.simulate(T, acc, c, d, lam, sg, sr, .1)
+    ex = theory.expected_policies(T, acc, c, d, lam, sg, sr, .1)
+    assert ex["trust"] == pytest.approx(sim["trust"], abs=.005) and ex["restart"] == pytest.approx(sim["restart"])
 
 
-def test_optimal_rollback_is_no_worse_than_trusting_or_restarting():
-    for acc in (.2, .5, .9):
-        v = theory.value_of_diagnosis(8, acc, 1, 0, .04)
-        trust = np.mean([theory.utilities(theory.posterior(8, g, acc), 1, .04)[g - 1] for g in range(1, 9)])
-        assert v >= -1e-12 and v + theory.utilities(np.full(8, 1/8), 1, .04).max() >= trust - 1e-12
+@pytest.mark.parametrize("T,c,d,lam,sg,sr", [(6, .5, .75, .02, .8, .6), (20, 3, 4.5, .005, .8, .8), (12, 1, 2, .03, .7, .5)])
+def test_break_even_accuracy_makes_the_two_equal(T, c, d, lam, sg, sr):
+    a = theory.break_even_accuracy(T, c, d, lam, sg, sr, .05)
+    assert 0 < a < 1
+    e = theory.expected_policies(T, a, c, d, lam, sg, sr, .05)
+    assert e["trust"] == pytest.approx(e["restart"], abs=1e-12)
+
+
+def test_max_price():
+    p = theory.max_price(8, 1, .05, .8, .6)
+    e = theory.expected_policies(8, 1.0, 1, p, .05, .8, .6, .1)
+    assert e["trust"] == pytest.approx(e["restart"], abs=1e-12)
+
+
+def test_cost_aware_is_best_when_its_belief_is_right():
+    for pat in ("even", "near", "late"):
+        for acc in (0, .2, .5, .9):
+            e = theory.expected_policies(8, acc, 1, 0, .04, .8, .6, .05, pat)
+            assert e["cost_aware"] >= max(e["trust"], e["coverage80"]) - 1e-12
+
+
+def test_locator_rows_are_distributions():
+    for pat in ("even", "near", "late"):
+        M = theory.locator(7, .4, pat)
+        assert np.allclose(M.sum(1), 1) and np.allclose(np.diag(M), .4) and (M >= 0).all()
 
 
 # ---- policies ----
