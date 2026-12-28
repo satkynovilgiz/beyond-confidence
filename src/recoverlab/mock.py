@@ -27,6 +27,8 @@ class Mock:
 
     def generate(self, req: Request) -> Result:
         m, rng = req.meta, random.Random(f"{self.seed}|{req.seed}|{req.prompt}")
+        if m["stage"] == "plan":
+            return Result("1. (invented plan)", math.ceil(len(req.prompt) / 4), 8, "stop", 0.0, None, "mock")
         text = json.dumps(self._diagnose(m, rng) if m["stage"] == "diagnose" else self._act(m, rng))
         return Result(text, math.ceil(len(req.prompt) / 4), max(8, len(text) // 3), "stop", 0.0, None, "mock")
 

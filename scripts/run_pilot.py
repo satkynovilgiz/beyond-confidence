@@ -3,10 +3,12 @@
     python scripts/run_pilot.py                      # validate only: practice, smoke test, time estimate
     python scripts/run_pilot.py --full               # the same, then the full study
     python scripts/run_pilot.py --model qwen3-8b     # stronger model
+    python scripts/run_pilot.py --model hosted       # no GPU: asks for an AI Gateway key, never stored
 
 Finished calls are saved. After an interruption, run the same command again.
 """
 import argparse
+import getpass
 import json
 import os
 import shutil
@@ -20,7 +22,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = {"qwen3-4b": "pilot_vllm.yaml", "qwen3-8b": "pilot_vllm_qwen3_8b.yaml", "qwen3-14b": "pilot_vllm_qwen3_14b.yaml",
-           "phi4mini": "pilot_vllm_phi4mini.yaml"}
+           "phi4mini": "pilot_vllm_phi4mini.yaml", "hosted": "pilot_hosted_qwen3_next.yaml", "hosted-plan": "pilot_hosted_qwen3_next_plan.yaml"}
 # The plain tag "qwen3:4b" now points to the separate thinking-only model, so the original is named in full.
 OLLAMA = {"qwen3-4b": "qwen3:4b-q4_K_M", "qwen3-8b": "qwen3:8b", "qwen3-14b": "qwen3:14b", "phi4mini": "phi4-mini"}
 
@@ -50,8 +52,8 @@ def start_vllm(cfg, out):
     except Exception:
         dtype = "auto"
     log = out / "server.log"
-    p = subprocess.Popen([str(exe), "serve", cfg["provider"]["model"], "--dtype", dtype, "--max-model-len", "8192",
-                          "--gpu-memory-utilization", "0.85", "--seed", "20261227", "--port", "8000"],
+    p = subprocess.Popen([str(exe), "serve", cfg["provider"]["model"], "--dtype", dtype, "--max-model-len", "6144", "--max-num-seqs", "24",
+                          "--gpu-memory-utilization", "0.92", "--seed", "20261227", "--port", "8000"],
                          stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
     print(f"Starting vLLM ({dtype}). The first start downloads the model, so it can take 5 to 15 minutes.", flush=True)
     if up("http://localhost:8000/health", p, 30, log):
@@ -82,22 +84,29 @@ def record_environment(path):
     """What was run, on what. Kept with the results."""
     cmds = ("git rev-parse HEAD", "git status --short", "nvidia-smi", f"{sys.executable} --version",
             f"{sys.executable} -m pip freeze || uv pip freeze --python {sys.executable}")
-    path.write_text("".join(f"$ {c}\n" + subprocess.run(c, shell=True, capture_output=True, text=True, cwd=ROOT).stdout + "\n" for c in cmds))
+    path.write_text("".join(f"$ {c}\n" + subprocess.run(c, shell=True, capture_output=True, text=True, cwd=ROOT).stdout + "\n" for c in cmds), encoding="utf-8")
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")            # older Windows terminals lack some characters
     a = argparse.ArgumentParser()
     a.add_argument("--model", choices=CONFIGS, default="qwen3-4b")
     a.add_argument("--out", default=str(ROOT / "runs"), help="folder for results, for example one on Google Drive")
     a.add_argument("--full", action="store_true", help="go on to the full study if every check passes")
+    a.add_argument("--server-running", action="store_true", help="use the model server that already runs on port 8000")
     x = a.parse_args()
     out = Path(x.out)
     out.mkdir(parents=True, exist_ok=True)
     from recoverlab import analyze, runner
     from recoverlab.providers import ProviderError
     cfg = runner.load_config(ROOT / "configs" / CONFIGS[x.model])
-    server = start_vllm(cfg, out) or start_ollama(x.model, cfg, out)
-    if server is None:
+    server, key = None, cfg["provider"].get("api_key_env")
+    if key:
+        if not os.environ.get(key):
+            os.environ[key] = getpass.getpass("Paste your AI Gateway key (it stays hidden), then press Enter: ").strip()
+    elif not x.server_running:
+        server = start_vllm(cfg, out) or start_ollama(x.model, cfg, out)
+    if server is None and not key and not x.server_running:
         raise SystemExit("STOPPED: no model server could be started. Send the text above to be diagnosed.")
     try:
         record_environment(out / f"environment-{cfg['name']}.txt")
@@ -138,7 +147,8 @@ def main():
         print(f"\nSTOPPED: {e}\nSend this output to be diagnosed.")
         raise SystemExit(1) from None
     finally:
-        server.terminate()
+        if server:
+            server.terminate()
 
 
 if __name__ == "__main__":

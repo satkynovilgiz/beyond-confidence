@@ -134,6 +134,8 @@ def test_parse_action():
     assert agent.parse_action('Sure! {"tool": "calc", "expression": "1+1"} ok {"x":1}')["tool"] == "calc"
     assert agent.parse_action('<think>{"answer": 1}</think>{"answer": 2}') == {"answer": 2}
     assert agent.parse_action("no json {") is None
+    assert agent.parse_action('<think>maybe {"answer": 3}</think>{"answer": 4}') == {"answer": 4}
+    assert agent.parse_action('<think>maybe {"answer": 3} or') is None
     a = {"tool": "calc", "expression": "32*31", "route": "A"}
     for t in ({"tool_call": a}, {"name": "calc", "arguments": {"expression": "32*31", "route": "A"}},
               {"tool_call": {"name": "calc", "arguments": {"expression": "32*31", "route": "A"}}}):
@@ -299,6 +301,26 @@ def test_unusable_model_is_stopped_before_the_expensive_part(tmp_path, monkeypat
 
 def test_records_use_the_same_line_endings_on_every_system(mock_run):
     assert all(b"\r" not in (mock_run / f).read_bytes() for f in ("runs.jsonl", "recoveries.jsonl"))
+
+
+def test_a_plan_is_written_once_and_kept_on_resume():
+    seen = []
+
+    def call(r):
+        seen.append(r)
+        text = "1. multiply" if r.meta["stage"] == "plan" else '{"answer": 1}'
+        return {"text": text, "prompt_tokens": 10, "completion_tokens": 5, "finish_reason": "stop"}
+    full = agent.run_agent(call, MATH, Env(MATH), [], "", 5, 50, 0, plan_tokens=100)
+    assert full["plan"] == "1. multiply" and full["calls"] == 2 and full["completion_tokens"] == 10
+    assert "Plan made before starting:\n1. multiply" in seen[1].prompt
+    step = {"action": {"tool": "calc", "a": 1, "op": "+", "b": 1, "route": "A"}, "shown": "x", "obs": "2"}
+    base = {"steps": [step, step], "fault": None, "answer": 1, "answered": True, "plan": "OLD PLAN"}
+    seen.clear()
+    agent.branch(call, MATH, base, 1, "plain", 5, 50, 0, 100)
+    assert len(seen) == 1 and "OLD PLAN" in seen[0].prompt            # resumed: keeps the plan, pays nothing for it
+    seen.clear()
+    agent.branch(call, MATH, base, 0, "generic", 5, 50, 0, 100)
+    assert len(seen) == 2 and "OLD PLAN" not in seen[1].prompt and agent.GENERIC in seen[0].prompt   # restarted: plans again
 
 
 def test_practice_gate(tmp_path, monkeypatch):

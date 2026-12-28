@@ -67,16 +67,22 @@ def _math(rng, i):
     kind = i % 3
     if kind == 0:
         q = (f"A workshop makes {n} lamps a day for {k} days. It sells every lamp for {p} coins. "
-             f"Materials cost {d} coins per lamp and rent costs {n*g} coins in total. What is the profit in coins?")
+             f"Materials cost {d} coins per lamp and rent costs {n*g} coins in total. What is the profit in coins? "
+             "Procedure: lamps made = lamps per day * days. Income = lamps made * price. Material cost = lamps made * material cost per lamp. "
+             "Then subtract the material cost from the income, and then subtract the rent.")
         steps = [f"{n}*{k}", "{0}*%d" % p, "{0}*%d" % d, "{1}-{2}", "{3}-%d" % (n*g)]
     elif kind == 1:
         q = (f"A library has {n+k*g} shelves with {p} books each. Then {k*g} of the shelves lose {min(d, p-1)} books each. "
-             f"After that, {k} boxes with {n} books each arrive. How many books are there at the end?")
+             f"After that, {k} boxes with {n} books each arrive. How many books are there at the end? "
+             "Procedure: books at the start = shelves * books per shelf. Books lost = shelves affected * books lost per shelf. "
+             "Subtract the books lost. Books added = boxes * books per box. Then add the books added.")
         steps = [f"{n+k*g}*{p}", f"{k*g}*{min(d,p-1)}", "{0}-{1}", f"{k}*{n}", "{2}+{3}"]
     else:
         q = (f"A bus makes {k} trips a day with {n} passengers on each trip. A ticket costs {p} coins. "
              f"Fuel costs {d} coins per trip and the driver earns {n*g} coins a day. "
-             f"How many coins are left after 7 days?")
+             f"How many coins are left after 7 days? "
+             "Procedure for one day: passengers = trips * passengers per trip. Income = passengers * ticket price. Fuel = trips * fuel cost per trip. "
+             "Subtract the fuel from the income, and then subtract the driver's pay. Last, multiply the result for one day by 7.")
         steps = [f"{k}*{n}", "{0}*%d" % p, f"{k}*{d}", "{1}-{2}", "{3}-%d" % (n*g), "{4}*7"]
     return q, steps, {}
 
@@ -90,13 +96,17 @@ def _science(rng, i):
          for m in (a, b)}
     va, vb, t0 = rng.randint(4, 15), rng.randint(4, 15), rng.randint(20, 90)
     if i % 2 == 0:
-        q = (f"Energy to heat a sample = density * volume * heat_capacity * temperature_rise. A block of {a} has a volume "
-             f"of {va} and starts at {t0} degrees. How much energy heats it exactly to its melting point?")
+        q = (f"A block of {a} has a volume "
+             f"of {va} and starts at {t0} degrees. How much energy heats it exactly to its melting point? "
+             "Procedure: temperature rise = melting_point - start temperature. Mass = density * volume. "
+             "Heat per degree = mass * heat_capacity. Energy = heat per degree * temperature rise.")
         steps = [("lookup", a, "density"), ("lookup", a, "heat_capacity"), ("lookup", a, "melting_point"),
                  "{2}-%d" % t0, "{0}*%d" % va, "{4}*{1}", "{5}*{3}"]
     else:
-        q = (f"Energy to heat a block = mass * heat_capacity * temperature_rise. A block of {a} has mass {va} and a block of "
-             f"{b} has mass {vb}. Both are heated by {t0} degrees. How much energy do the two blocks need together?")
+        q = (f"A block of {a} has mass {va} and a block of "
+             f"{b} has mass {vb}. Both are heated by {t0} degrees. How much energy do the two blocks need together? "
+             "Procedure: for each block, heat per degree = mass * heat_capacity. Add the two values. "
+             "Energy = total heat per degree * temperature rise.")
         steps = [("lookup", a, "heat_capacity"), ("lookup", b, "heat_capacity"), "{0}*%d" % va, "{1}*%d" % vb,
                  "{2}+{3}", "{4}*%d" % t0]
     return q, steps, {"table": T}
@@ -139,7 +149,8 @@ def _planning(rng, i):
     where = lambda d: ", ".join(f"{k} in {d[k]}" for k in names)
     q = (f"There are six rooms: {', '.join(ROOMS)}. A room holds at most one item, so an item can only move into an empty room. "
          f"Now: {where(s)}. The {rooms[n]} room is empty. Goal: {where(g)}. "
-         f"Move one item at a time until every item is in its goal room.")
+         f"Move one item at a time until every item is in its goal room. "
+         "Procedure: find the item whose goal room is empty now and move it there. This empties another room. Repeat.")
     return q, None, {"start": s, "goal": g}
 
 

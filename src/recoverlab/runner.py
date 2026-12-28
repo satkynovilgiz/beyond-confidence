@@ -21,7 +21,7 @@ from . import __version__, agent
 from .envs import DOMAINS, Env, Fault, make_tasks
 from .providers import make_provider
 
-DEFAULTS = {"tasks_per_domain": 24, "domains": list(DOMAINS), "seed": 20261228, "max_steps": 12, "act_tokens": 220,
+DEFAULTS = {"tasks_per_domain": 24, "domains": list(DOMAINS), "seed": 20261228, "max_steps": 12, "act_tokens": 220, "plan_tokens": 0,
             "diagnose_tokens": 256, "branch_reps": 2, "restart_reps": 6, "max_failures_per_domain": 30, "workers": 1}
 
 
@@ -144,7 +144,8 @@ def practice(cfg: dict, out, n: int = 16, seed: int | None = None, log=lambda *a
     bar.phase("fault-free practice", len(tasks))
 
     def one(t):
-        r = agent.run_agent(call, t, Env(t), [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, t.task_id, "practice"))
+        r = agent.run_agent(call, t, Env(t), [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, t.task_id, "practice"),
+                            plan_tokens=cfg["plan_tokens"])
         bar.step()
         return {"task_id": t.task_id, "domain": t.domain, "question": t.question, "gold": t.gold, **r}
 
@@ -174,7 +175,7 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a,
         raise RunError("A mock run must be written to a folder with 'mock' in its name")
     out.mkdir(parents=True, exist_ok=True)
     settings = {k: cfg[k] for k in DEFAULTS if k != "workers"} | {"limit_tasks": limit_tasks}
-    prompts = [agent.RULES, agent.GENERIC, agent.FLAGGED, agent.RECONSIDER, agent.OUT_OF_STEPS, agent.DIAGNOSE]
+    prompts = [agent.RULES, agent.PLAN, agent.GENERIC, agent.FLAGGED, agent.RECONSIDER, agent.OUT_OF_STEPS, agent.DIAGNOSE]
     fp = hashlib.sha256(json.dumps([provider.identity, settings, prompts, __version__], sort_keys=True).encode()).hexdigest()
     mpath = out / "manifest.json"
     if mpath.exists() and json.loads(mpath.read_text())["fingerprint"] != fp:
@@ -199,7 +200,8 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a,
     def base(x):
         task, name, fault = x
         env = Env(task, fault)
-        r = agent.run_agent(call, task, env, [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, task.task_id, name))
+        r = agent.run_agent(call, task, env, [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, task.task_id, name),
+                            plan_tokens=cfg["plan_tokens"])
         fired = bool(fault and fault.step)
         bar.step()
         return {"run_id": f"{task.task_id}/{name}", "task_id": task.task_id, "domain": task.domain, "condition": name,
@@ -239,7 +241,7 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a,
         for r, note in agent.branch_cells(T):
             for k in range(reps(r, note)):
                 res = agent.branch(call, task, b, r, note, cfg["max_steps"], cfg["act_tokens"],
-                                   subseed(seed, b["run_id"], r, note, k))
+                                   subseed(seed, b["run_id"], r, note, k), cfg["plan_tokens"])
                 cells.append({"r": r, "note": note, "rep": k, **res})
                 bar.step()
         return {"run_id": b["run_id"], "task_id": b["task_id"], "domain": b["domain"], "condition": b["condition"],
