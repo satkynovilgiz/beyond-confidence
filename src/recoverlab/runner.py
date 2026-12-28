@@ -20,8 +20,8 @@ from . import __version__, agent
 from .envs import DOMAINS, Env, Fault, make_tasks
 from .providers import make_provider
 
-DEFAULTS = {"tasks_per_domain": 12, "domains": list(DOMAINS), "seed": 20261227, "max_steps": 10, "act_tokens": 160,
-            "diagnose_tokens": 256, "branch_reps": 2, "restart_reps": 6, "max_failures_per_domain": 15, "workers": 1}
+DEFAULTS = {"tasks_per_domain": 24, "domains": list(DOMAINS), "seed": 20261227, "max_steps": 12, "act_tokens": 160,
+            "diagnose_tokens": 256, "branch_reps": 2, "restart_reps": 6, "max_failures_per_domain": 30, "workers": 1}
 
 
 class RunError(RuntimeError):
@@ -86,11 +86,15 @@ def subseed(*parts) -> int:
     return int(hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest()[:8], 16) % 2**31
 
 
-def conditions(task) -> list[tuple[str, Fault | None]]:
-    """One clean run and four faulted runs: early or late, transient or persistent."""
-    early, late = 1, max(2, task.n_gold - 1)
-    return [("clean", None)] + [(f"{w}-{k}", Fault(n, k)) for w, n in (("early", early), ("late", late))
-                                for k in ("transient", "persistent")]
+def conditions(task, seed: int = 0) -> list[tuple[str, Fault | None]]:
+    """One clean run and four faulted runs: early or late, transient or persistent.
+    The position is drawn at random within each half, so that no fixed guess can name it."""
+    half = task.n_gold // 2
+    out = [("clean", None)]
+    for w, lo, hi in (("early", 1, half), ("late", half + 1, task.n_gold)):
+        for k in ("transient", "persistent"):
+            out.append((f"{w}-{k}", Fault(lo + subseed(seed, task.task_id, w, k) % (hi - lo + 1), k)))
+    return out
 
 
 def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
@@ -124,10 +128,20 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
         return {"run_id": f"{task.task_id}/{name}", "task_id": task.task_id, "domain": task.domain, "condition": name,
                 "fault": asdict(fault) if fired else None, "fault_fired": fired, **r}
 
-    work = [(t, name, f) for t in tasks for name, f in conditions(t)]
+    work = [(t, name, f) for t in tasks for name, f in conditions(t, seed)]
     runs = pmap(base, work)
     by_task = {t.task_id: t for t in tasks}
     log(f"{len(runs)} first attempts, {sum(not r['success'] for r in runs)} failed")
+
+    # Stop before the expensive part if the model cannot drive the tools at all.
+    steps = [s for r in runs for s in r["steps"]]
+    bad = sum(s["action"] is None for s in steps) / max(1, len(steps))
+    clean = [r for r in runs if r["condition"] == "clean"]
+    ans = sum(r["answered"] for r in clean) / len(clean)
+    if bad > .3 or ans < .5:
+        shown = next((s["shown"] for s in steps if s["action"] is None), "")
+        raise RunError(f"Stopped early to save calls: {bad:.0%} of steps were not valid JSON and {ans:.0%} of fault-free runs "
+                       f"reached an answer. Example of an unusable reply: {shown!r}")
 
     # A failure enters the study if the agent took at least two steps, whether or not it answered.
     # Tasks are taken in a seeded random order so that the cap does not favour any condition.
@@ -160,7 +174,8 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
     man = {"name": cfg["name"], "is_mock": provider.is_mock, "complete": True, "fingerprint": fp, "provider": provider.identity,
            "served_models": sorted({r["model"] for r in call.d.values()}), "settings": settings,
            "reportable": not provider.is_mock and limit_tasks is None, "n_runs": len(runs), "n_failures_studied": len(records),
-           "n_failures_total": sum(not r["success"] for r in runs), "calls": len(call.d), "tokens": call.tokens,
+           "n_failures_total": sum(not r["success"] for r in runs),
+           "n_failures_too_short": sum(not r["success"] and len(r["steps"]) < 2 for r in runs), "calls": len(call.d), "tokens": call.tokens,
            "runs_sha256": sha(out / "runs.jsonl"), "recoveries_sha256": sha(out / "recoveries.jsonl"),
            "recoverlab": __version__, "python": platform.python_version(),
            "finished_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}

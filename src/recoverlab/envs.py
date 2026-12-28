@@ -37,6 +37,11 @@ def safe_eval(expr: str):
     return int(v) if isinstance(v, float) and v.is_integer() else v
 
 
+def one_operation(expr: str) -> bool:
+    """At most one operator, so that a calculation cannot be collapsed into a single step."""
+    return sum(isinstance(n, ast.BinOp) for n in ast.walk(ast.parse(expr.replace(",", "").strip(), mode="eval"))) <= 1
+
+
 @dataclass
 class Task:
     task_id: str
@@ -80,12 +85,12 @@ def _science(rng, i):
         q = (f"Energy to heat a sample = density * volume * heat_capacity * temperature_rise. A block of {a} has a volume "
              f"of {va} and starts at {t0} degrees. How much energy heats it exactly to its melting point?")
         steps = [("lookup", a, "density"), ("lookup", a, "heat_capacity"), ("lookup", a, "melting_point"),
-                 "{2}-%d" % t0, "{0}*%d*{1}*{3}" % va]
+                 "{2}-%d" % t0, "{0}*%d" % va, "{4}*{1}", "{5}*{3}"]
     else:
-        q = (f"Mass = density * volume. A block of {a} has volume {va} and a block of {b} has volume {vb}. Both are heated by "
-             f"{t0} degrees, and energy = mass * heat_capacity * temperature_rise. How much energy do the two blocks need together?")
-        steps = [("lookup", a, "density"), ("lookup", a, "heat_capacity"), ("lookup", b, "density"),
-                 ("lookup", b, "heat_capacity"), "{0}*%d*{1}*%d" % (va, t0), "{2}*%d*{3}*%d" % (vb, t0), "{4}+{5}"]
+        q = (f"Energy to heat a block = mass * heat_capacity * temperature_rise. A block of {a} has mass {va} and a block of "
+             f"{b} has mass {vb}. Both are heated by {t0} degrees. How much energy do the two blocks need together?")
+        steps = [("lookup", a, "heat_capacity"), ("lookup", b, "heat_capacity"), "{0}*%d" % va, "{1}*%d" % vb,
+                 "{2}+{3}", "{4}*%d" % t0]
     return q, steps, {"table": T}
 
 
@@ -149,9 +154,9 @@ def make_tasks(n_per_domain: int, seed: int, domains=DOMAINS) -> list[Task]:
 
 
 TOOL_DOC = {
-    "math": 'calc: {"tool": "calc", "expression": "12*7", "route": "A"}',
+    "math": 'calc (one operation per call): {"tool": "calc", "expression": "12*7", "route": "A"}',
     "science": ('lookup: {"tool": "lookup", "material": "NAME", "property": "density" | "heat_capacity" | "melting_point", "route": "A"}\n'
-                'calc: {"tool": "calc", "expression": "12*7", "route": "A"}'),
+                'calc (one operation per call): {"tool": "calc", "expression": "12*7", "route": "A"}'),
     "planning": ('move: {"tool": "move", "item": "crate", "room": "north", "route": "A"}\n'
                  'inspect (shows where every item really is): {"tool": "inspect"}'),
 }
@@ -184,6 +189,7 @@ class Env:
         self.place = dict(task.data.get("start", {}))
         self.i = self.n_faultable = 0
         self.replaying = False
+        self.hits = 0                     # wrong results returned after a replay
 
     def step(self, a: dict | None) -> str:
         self.i += 1
@@ -202,10 +208,13 @@ class Env:
         if f.step is None:
             if self.fresh and self.n_faultable == f.nth:
                 f.step, f.key = self.i, key
+                self.hits += 1
                 return True
             return False
         # A transient fault is part of the past only. It never fires again after a rollback.
-        return key == f.key and (f.kind == "persistent" or (self.replaying and self.i == f.step))
+        bad = key == f.key and (f.kind == "persistent" or (self.replaying and self.i == f.step))
+        self.hits += bad and not self.replaying
+        return bad
 
     def _run(self, a: dict) -> str:
         tool, route, dom = a.get("tool"), str(a.get("route", "A")).upper(), self.t.domain
@@ -213,6 +222,9 @@ class Env:
             raise ValueError("route must be A or B")
         if tool == "calc" and dom in ("math", "science"):
             expr = str(a["expression"])
+            safe_eval(expr)
+            if not one_operation(expr):
+                raise ValueError("use one operation per call")
             v, key = safe_eval(expr), "calc|" + re.sub(r"\s", "", expr)
         elif tool == "lookup" and dom == "science":
             m, p = str(a["material"]).lower().strip(), str(a["property"]).lower().strip()

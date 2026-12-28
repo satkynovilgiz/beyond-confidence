@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 
 from .envs import plan
 from .providers import Request, Result
@@ -61,5 +62,5 @@ class Mock:
             return {"tool": "lookup", "material": s[1], "property": s[2], "route": route}
         e = s.format(*v)
         if rng.random() < self.slip:
-            e += "+1"
+            e = re.sub(r"\d+", lambda m: str(int(m[0]) + 1), e, count=1)
         return {"tool": "calc", "expression": e, "route": route}

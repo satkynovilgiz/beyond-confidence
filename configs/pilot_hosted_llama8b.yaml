@@ -1,0 +1,11 @@
+name: pilot-llama3.1-8b-hosted
+# No GPU needed. Uses Vercel AI Gateway. Set AI_GATEWAY_API_KEY in your own terminal first.
+# The run stops at the token limit below, which caps the spending.
+provider:
+  type: openai_compatible
+  base_url: https://ai-gateway.vercel.sh/v1
+  model: meta/llama-3.1-8b
+  api_key_env: AI_GATEWAY_API_KEY
+  send_seed: false
+workers: 8
+limits: {max_calls: 40000, max_total_tokens: 25000000}

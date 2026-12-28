@@ -15,13 +15,27 @@
 | Choice | Default | Reason |
 | --- | --- | --- |
 | Model | Qwen3-4B, thinking off | Open and small |
-| Token value | 0.02 per 1,000 tokens | A practical middle; the full range is reported |
+| Token value | 0.02 per 1,000 tokens, fixed before the run | A practical middle; the full range is reported |
 | Pilot domains | Maths, science lookup, planning | Exact checks without running generated code; coding needs a sandbox |
 
 ## Contributions
 
 - **Ilgiz Satkynov:** research theme, scope, target domains, integrity rules and approval of spending.
 - **AI-assisted (Claude):** literature search, gap analysis, protocol draft, break-even model, code, tests, tasks, figures, posters and manuscript drafts.
+
+## Audit before the first real run, 27 December 2026
+
+| Problem in version 0.1 | Consequence | Change in version 0.3 |
+| --- | --- | --- |
+| Faults hit only the first call or the call before last | A locator that always guesses "step 1" would look skilled | Position drawn at random within each half; the best fixed guess is reported next to accuracy |
+| The pointer was compared with no note at all | "Where it failed" was mixed up with "it failed, try route B" | A general warning at every resume point, as a control |
+| The comparisons behind H2 and H4 were not computed | The hypotheses could not be tested | A block of planned comparisons with one primary comparison |
+| Equal-cost restarts were unwarned | The strongest simple baseline was missing | Warned restarts of equal cost added, and made primary |
+| The gate was trained on its own models' fitted outcomes | A diagnosis would look better than it is | Gains are measured on tasks the outcome models have not seen |
+| The calculator accepted long expressions | Tasks could collapse into one step | One operation per call |
+| 45 failures | Interval about 12 points either way, with 89% coverage | Up to 90 failures from 72 tasks: about 8 points, with 92% coverage |
+| Recovery attempts were stored as counts | No failure analysis or examples | Full trajectories and a reason for each failure |
+| A model that ignores the format would use the whole call limit | Wasted computing time | Early stop after the first attempts |
 
 ## Problems found and fixed
 

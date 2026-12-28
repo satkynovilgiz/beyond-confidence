@@ -89,12 +89,9 @@ class Outcome:
         return dict(zip(cells, p - lam * cost / 1000))
 
 
-BLIND = {(0, "plain"), (0, "generic")}
-
-
 def undirected(t: Table):
     """Cells that make sense without a diagnosis."""
-    return {(0, "plain"), (0, "generic"), (t.T, "reconsider"), (t.T - 1, "plain")}
+    return {(0, "plain"), (0, "generic"), (t.T, "reconsider"), (t.T - 1, "plain"), (t.T - 1, "generic")}
 
 
 class ValueGate:
@@ -107,24 +104,31 @@ class ValueGate:
     def fit(self, tabs):
         self.blind = Outcome(False).fit(tabs)
         self.informed = Outcome(True).fit(tabs)
+        # The gain is measured on tasks the outcome models have not seen. Otherwise a diagnosis looks better than it is.
         X, y = [], []
-        for t in tabs:
-            u = lambda c: t.out(c)[0] - self.lam * t.out(c)[1] / 1000
-            y.append(u(self.act_informed(t)) - self.lam * t.d / 1000 - u(self.act_blind(t)))
-            X.append(self._pre(t))
+        fold = fold_of([t.rec["task_id"] for t in tabs], 4)
+        for f in sorted(set(fold.values())):
+            tr = [t for t in tabs if fold[t.rec["task_id"]] != f] or tabs
+            b, i = Outcome(False).fit(tr), Outcome(True).fit(tr)
+            for t in (t for t in tabs if fold[t.rec["task_id"]] == f):
+                u = lambda c: t.out(c)[0] - self.lam * t.out(c)[1] / 1000
+                y.append(u(self._best(i, t, None)) - self.lam * t.d / 1000 - u(self._best(b, t, undirected(t))))
+                X.append(self._pre(t))
         self.g = make_pipeline(StandardScaler(), Ridge(alpha=10.0)).fit(np.array(X), np.array(y))
         return self
 
     def _pre(self, t):
         return [t.T, t.rec["n_errors"] / t.T, t.step_cost / 1000, float(t.rec["n_errors"] > 0)]
 
+    def _best(self, model, t, allowed):
+        v = model.value(t, self.lam)
+        return max(sorted(allowed or v), key=lambda c: v[c])
+
     def act_blind(self, t):
-        v = self.blind.value(t, self.lam)
-        return max(sorted(undirected(t)), key=lambda c: v[c])
+        return self._best(self.blind, t, undirected(t))
 
     def act_informed(self, t):
-        v = self.informed.value(t, self.lam)
-        return max(sorted(v), key=lambda c: v[c])
+        return self._best(self.informed, t, None)
 
     def buy(self, t) -> bool:
         return bool(self.g.predict(np.array([self._pre(t)]))[0] > 0)

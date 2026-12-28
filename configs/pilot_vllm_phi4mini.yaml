@@ -1,0 +1,8 @@
+name: pilot-phi4mini-vllm
+# Second model family, open weights (MIT). Run it after the first model has passed.
+provider:
+  type: openai_compatible
+  base_url: http://localhost:8000/v1
+  model: microsoft/Phi-4-mini-instruct
+workers: 16
+limits: {max_calls: 40000, max_total_tokens: 25000000}

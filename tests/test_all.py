@@ -38,8 +38,6 @@ def test_reference_solution_succeeds_and_faults_break_it(t):
         _, ans = expert(t, e)
         assert e.fault.step == 1 and not e.success(ans)
 
-# pysest done
-
 def test_math_answers_match_an_independent_calculation():
     import re
     for t in [t for t in TASKS if t.domain == "math"]:
@@ -103,6 +101,20 @@ def test_bad_actions_are_reported_not_raised():
     for x in ("1/0", "(" * 150, None, "9999999*" * 20 + "1"):
         assert isinstance(e.step({"tool": "calc", "expression": x}), str)
     assert not e.success(None) and not e.success("abc") and not e.success([1])
+
+
+def test_a_calculation_takes_one_operation_per_call():
+    e = Env(MATH)
+    assert e.step({"tool": "calc", "expression": "2*3*4"}).startswith("ERROR")
+    assert e.step({"tool": "calc", "expression": "-5*3"}) == "-15" and e.step({"tool": "calc", "expression": "7"}) == "7"
+
+
+def test_fault_positions_cover_the_run_and_cannot_be_guessed():
+    pos = [(f.nth, t.n_gold) for s in range(20) for t in make_tasks(12, s) for _, f in runner.conditions(t, s) if f]
+    assert all(1 <= n <= g for n, g in pos)
+    for g in {g for _, g in pos}:
+        x = np.bincount([n for n, h in pos if h == g], minlength=g + 1)[1:] / sum(h == g for _, h in pos)
+        assert x.min() > 0 and x.max() < 2 / g
 
 
 # ---- parsing ----
@@ -224,6 +236,32 @@ def test_analysis_and_banner(mock_run):
     assert (mock_run / "report.md").read_text().startswith("# MOCK OUTPUT")
     u = [d["success"][0] for d in M["dose_response"]]
     assert u[-1] > u[0]
+    b = M["break_even"]["all"]
+    assert b["estimate"] == pytest.approx(M["break_even_accuracy"], abs=1e-9) and b["interval"][0] <= b["estimate"] <= b["interval"][1]
+    assert next(iter(M["hypotheses"])).startswith("primary") and len(M["checks"]) >= 6
+
+
+def test_planned_comparisons_by_hand():
+    # Naming the step always works, a warning works half of the time, no note never does.
+    r = [rec(4, 3, [0, 0, 1, 0, 0], lambda r, n: n == "flagged" and r < 3, tid=f"t{i}") for i in range(12)]
+    ev = policies.evaluate(r, .02)
+    H = analyze.hypotheses(ev, .02)
+    assert H["H2: naming the step, beyond the warning"][0] == 1 and H["H2: warning, at the true fault"][0] == 0
+    assert H["H2: value of the work saved"][0] == pytest.approx(.04)      # two steps of 1,000 tokens
+    assert H["primary: diagnose and trust, minus warned restarts at equal cost"][0] == 1
+
+
+def test_break_even_interval_by_hand():
+    # Right guess: success 1 and 3,000 tokens. Wrong guess: always fails. Restart: success 0.5.
+    out = []
+    for i in range(10):
+        x = rec(4, 3, [.2] * 5, lambda r, n: (r, n) == (2, "flagged"), d=0, tid=f"t{i}")
+        for b in x["branches"]:
+            if b["r"] == 0 and b["note"] == "plain":
+                b["success"] = b["rep"] == 0
+        out.append(policies.Table(x))
+    b = analyze.break_even_interval(out, 0.0)
+    assert b["estimate"] == pytest.approx(.5) and b["interval"] == pytest.approx([.5, .5])
 
 
 def test_guards(mock_run, tmp_path):
@@ -233,6 +271,14 @@ def test_guards(mock_run, tmp_path):
         runner.run({**CFG, "limits": {"max_calls": 5, "max_total_tokens": 10**9}}, tmp_path / "mock-l")
     with pytest.raises(runner.RunError, match="other settings"):
         runner.run({**CFG, "seed": 1}, mock_run)
+
+
+def test_unusable_model_is_stopped_before_the_expensive_part(tmp_path, monkeypatch):
+    from recoverlab import mock
+    monkeypatch.setattr(mock.Mock, "_act", lambda self, m, rng: "I think it is 12")
+    with pytest.raises(runner.RunError, match="Stopped early"):
+        runner.run(CFG, tmp_path / "mock-bad", log=lambda *_: None)
+    assert len((tmp_path / "mock-bad/calls.jsonl").read_text().splitlines()) <= 5 * 3 * 5 * 12
 
 
 def test_edited_records_are_rejected(tmp_path):

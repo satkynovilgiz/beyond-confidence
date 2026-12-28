@@ -5,4 +5,5 @@ provider:
   base_url: http://localhost:11434/v1
   model: qwen3:4b
   extra_body: {reasoning_effort: none}
-limits: {max_calls: 16000, max_total_tokens: 12000000}
+limits: {max_calls: 40000, max_total_tokens: 25000000}
+workers: 4

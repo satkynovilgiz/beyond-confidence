@@ -80,19 +80,35 @@ def depth(M, k=1.0):
     fig, axs = plt.subplots(1, 2, figsize=(7.2 * k, 2.5 * k), sharey=True, layout="constrained")
     pos = ["fault removed", "just before fault", "fault kept"]
     for ax, kind in zip(axs, ("transient", "persistent")):
-        for j, (note, col, m, lab) in enumerate((("plain", GREY, "o", "Without a pointer"), ("flagged", TEAL, "s", "With a pointer to the next step"))):
+        for j, (note, col, m, lab) in enumerate((("plain", GREY, "o", "No note"), ("generic", NAVY, "^", "General warning"), ("flagged", TEAL, "s", "Pointer to the next step"))):
             for i, p in enumerate(pos):
                 v = M["depth"].get(f"{kind} | {p} | {note}")
                 if v:
-                    err(ax, i + (j - .5) * .22, [100 * a for a in v[:3]], col, k, fmt=m, label=lab if i == 0 else None)
+                    err(ax, i + (j - 1) * .2, [100 * a for a in v[:3]], col, k, fmt=m, label=lab if i == 0 else None)
         ax.set_title(f"{kind.capitalize()} faults", fontsize=8 * k)
         ax.set_xticks(range(3), ["Resume earlier", "Just before\nthe fault", "After the fault"]); ax.set(xlim=(-.5, 2.5), ylim=(-4, 104))
     axs[0].set_ylabel("Recovered (%), 95% interval")
-    fig.legend(*axs[0].get_legend_handles_labels(), loc="outside lower center", ncols=2)
+    fig.legend(*axs[0].get_legend_handles_labels(), loc="outside lower center", ncols=3)
     return fig
 
 
-FIGS = {"fig_dose_response": dose, "fig_policies": forest, "fig_cost_success": cost_success, "fig_resume_point": depth}
+def token_value(M, k=1.0):
+    use(8 * k)
+    fig, ax = plt.subplots(figsize=(4.6 * k, 2.8 * k), layout="constrained")
+    ls = sorted(M["by_lambda"], key=float)
+    ax.axhline(0, color=NAVY, lw=0.8 * k)
+    for n, col, st in (("restart_with_warning", NAVY, "--"), ("diagnose_top1", GREY, ":"), ("value_no_diagnosis", FAULT, "-."),
+                       ("value_always_diagnose", TEAL, "-"), ("value_gate", GREEN, "-")):
+        y = [100 * M["by_lambda"][l][n][0] for l in ls if n in M["by_lambda"][l]]
+        if len(y) == len(ls):
+            ax.plot(range(len(ls)), y, color=col, ls=st, marker=marker(n), ms=4 * k, lw=1.6 * k, label=SHORT[n])
+    ax.set_xticks(range(len(ls)), ls)
+    ax.set(xlabel="Value of 1,000 tokens, as a share of a solved task", ylabel="Utility minus restart (points)"); ax.margins(0.05)
+    fig.legend(loc="outside lower center", ncols=2, handlelength=3)
+    return fig
+
+
+FIGS = {"fig_dose_response": dose, "fig_policies": forest, "fig_cost_success": cost_success, "fig_resume_point": depth, "fig_token_value": token_value}
 
 
 def main():

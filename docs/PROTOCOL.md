@@ -1,6 +1,6 @@
-# Pilot protocol, version 0.1
+# Pilot protocol, version 0.3
 
-Written before any model was called. Freeze it before the full pilot.
+Written before any model under study was called. It is fixed from the first full run on. The [decision log](DECISION_LOG.md) lists what changed from version 0.1 and why.
 
 ## Question
 
@@ -22,11 +22,12 @@ If the pointer adds nothing, short tasks need a near-perfect diagnosis. If the p
 
 ## Design
 
-- 12 tasks in each of three domains: maths, science lookup and planning.
-- Five runs per task: clean, and one silent fault placed early or late, transient or persistent. A persistent fault returns if the agent repeats the same request on route A.
-- Up to 15 failed runs per domain, picked by a seeded random order.
+- 24 tasks in each of three domains: maths, science lookup and planning.
+- Five runs per task: clean, and one silent fault placed at a random call in the first or second half of the task, transient or persistent. A persistent fault returns if the agent repeats the same request on route A.
+- The calculator takes one operation per call, so a task cannot be collapsed into one step.
+- Up to 30 failed runs per domain, picked by a seeded random order.
 - One diagnosis per failure.
-- Branches: resume after every step, with and without a pointer (2 repeats each); restart, and restart with a general warning (6 repeats each); keep everything and reconsider (2 repeats).
+- Branches: resume after every step with no note, with a general warning, or with a pointer to the suspected step (2 repeats each; 6 for a full restart); keep everything and reconsider (2 repeats).
 - Temperature 0.7 for actions and 0 for diagnosis.
 
 The failure signal comes from an exact checker. Detecting failure without one belongs to the main study.
@@ -49,11 +50,17 @@ The candidate learns from recovery outcomes, not fault labels. Learned policies 
 | | Prediction | What would count against it |
 | --- | --- | --- |
 | H1 | Recovery rises with diagnosis accuracy, but the accuracy needed depends on task length and price | Same break-even everywhere |
-| H2 | Most of the benefit comes from telling the agent what went wrong, not from saved work | Rollback with and without the pointer do equally well |
+| H2 | Most of the benefit comes from telling the agent where it went wrong, not from saved work | Pointer and general warning do equally well at the true fault |
 | H3 | A restart with a general warning matches diagnosis at equal cost on short tasks | Diagnosis wins at equal cost |
 | H4 | Buying a diagnosis selectively beats always and never buying one | No gain over the better of the two |
 
 H3 predicts that a simple baseline is hard to beat. If it holds everywhere, the finding is negative and still useful.
+
+## Primary comparison
+
+Fixed in advance: **success of "diagnose and trust the most likely step" minus success of repeated warned restarts that cost the same**, paired within failures, with a 95% interval over tasks. Everything else is exploratory and is not adjusted for multiple comparisons.
+
+Simulated data with assumed success rates suggest that 90 failures from 72 tasks give an interval of about 8 points either way, which covers the true value 92% of the time. The first design, 45 failures from 36 tasks, gave about 12 points and 89%. Both fall short of the nominal 95%, so borderline intervals must be read with care. Run `python scripts/design_precision.py` to repeat this.
 
 ## Measures
 
@@ -63,13 +70,14 @@ Success, tokens, utility (success minus 0.02 per 1,000 tokens, with the full ran
 
 - One small model, simulated tools and short tasks.
 - Injected faults are cleaner than natural ones. The two are reported separately only if there are enough natural failures.
-- At most 45 failures from 36 tasks, so only large effects will show. The pilot cannot settle H1-H4.
+- At most 90 failures from 72 tasks, so effects of a few points will not show. The pilot cannot settle H1-H4.
 - The controlled-accuracy analysis assumes wrong guesses are spread evenly over steps.
 
 ## Go or no-go
 
 Go on to the main study only if:
 
+- at least half of clean runs succeed
 - at least 10 failures were studied in each domain
 - at least 80% of clean runs reach an answer
 - at most 10% of steps are invalid

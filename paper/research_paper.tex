@@ -114,9 +114,9 @@ The analysis suggests two decisions: whether to buy a diagnosis, and where to re
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig2_pipeline.pdf}
 \caption{Pilot protocol. Each failed run is resumed from every step, so all policies are compared on the same recorded branches.}\label{fig:pipe}\end{figure}
 
-\paragraph{Tasks and faults.} The pilot has 36 original tasks: 12 each in arithmetic, science lookup and planning. Each needs at least four tool calls and has an exact check. Every task is run once without a fault and four times with one silent fault, which is early or late, and transient or persistent. A persistent fault returns whenever the agent repeats the same request on the normal route. An independent backup route is always correct, so recovery is always possible.
+\paragraph{Tasks and faults.} The study has 72 original tasks: 24 each in arithmetic, science lookup and planning. Each needs at least four tool calls and has an exact check. Every task is run once without a fault and four times with one silent fault, placed at a random call in the first or second half of the task, and either transient or persistent. A persistent fault returns whenever the agent repeats the same request on the normal route. An independent backup route is always correct, so recovery is always possible.
 
-\paragraph{Branches.} Up to 15 failed runs per domain are diagnosed once (Figure~\ref{fig:pipe}). Each is then resumed after every step, with and without a pointer to the next step, twice per cell. A restart, and a restart with a general warning that names no step, are repeated six times. Recorded branches let us replay any policy, and any locator of a chosen accuracy, on identical data.
+\paragraph{Branches.} Up to 30 failed runs per domain are diagnosed once (Figure~\ref{fig:pipe}). Each is then resumed after every step, twice for each of three notes: none, a general warning that names no step, and a pointer to the next step. The general warning is a control. It separates knowing \emph{that} something failed from knowing \emph{where}. Full restarts are repeated six times. Recorded branches let us replay any policy, and any locator of a chosen accuracy, on identical data.
 
 \paragraph{Baselines.} Policies without a diagnosis are: stop, restart, restart with a general warning, keep everything and reconsider, and redo the last step. Policies with one are: trust the most likely step, return to 80\% coverage, and learned value with a diagnosis every time. The true fault step and the best action per failure serve as references.
 
@@ -129,17 +129,17 @@ The analysis suggests two decisions: whether to buy a diagnosis, and where to re
 \end{description}
 H3 predicts that a simple baseline is hard to beat. If it holds throughout, the practical conclusion is negative: do not diagnose, restart.
 
-\paragraph{Measures and statistics.} The main measure is utility: success minus $\lambda=0.02$ per 1{,}000 tokens, with the range 0 to 0.1 reported. We also compare each policy with repeated restarts of equal cost. Learned policies are scored on tasks they were not trained on, and separately on a domain they were not trained on. Intervals are 95\% percentile bootstrap intervals \citep{efron} over tasks. They leave out variation from refitting the policies.
+\paragraph{Measures and statistics.} The primary comparison is fixed in advance: the success of trusting the most likely step, minus that of repeated warned restarts of equal cost. All others are exploratory. We also report utility: success minus $\lambda=0.02$ per 1{,}000 tokens. \citet{same} show that this price can decide which method wins, so we fix it before the run and report the range from 0 to 0.1. Learned policies are scored on tasks they were not trained on, and separately on a domain they were not trained on. Intervals are 95\% percentile bootstrap intervals \citep{efron} over tasks. They leave out variation from refitting the policies.
 
 \paragraph{Model.} The default is Qwen3-4B \citep{qwen3} with its thinking mode off, at temperature 0.7 for actions and 0 for diagnosis.
 
-\paragraph{Continuation rule.} The main study goes ahead only if at least 10 failures were studied per domain, 80\% of fault-free runs reach an answer, at most 10\% of steps are invalid, 80\% of diagnoses are readable, and a hand check of 20 failed runs finds no scoring error.
+\paragraph{Continuation rule.} The main study goes ahead only if at least 10 failures were studied per domain, 80\% of fault-free runs reach an answer and half succeed, at most 10\% of steps are invalid, 80\% of diagnoses are readable, and a hand check of 20 failed runs finds no scoring error.
 
 \section{Experimental results}\label{sec:results}
 \IfFileExists{generated/results.tex}{\input{generated/results}}{\banner{\textbf{Pending.} No model has been evaluated under this protocol, so there are no results to report. Tables and figures will be generated directly from the recorded run.}}
 
 \section{Limitations}
-The model assumes one fault per run, equal step costs, a single recovery attempt and known success rates. Real failures can have several causes, or none that can be tied to a step \citep{dover}. The pilot uses one small model, short tasks and injected faults, which are cleaner than natural ones. An exact checker tells the agent that it has failed; detecting failure without one is a separate problem. At most 45 failures will be studied. For a rate near 50\%, that alone gives a margin of about 15 points either way before allowing for related tasks, so only large effects can be seen.
+The model assumes one fault per run, equal step costs, a single recovery attempt and known success rates. Real failures can have several causes, or none that can be tied to a step \citep{dover}. The pilot uses one small model, short tasks and injected faults, which are cleaner than natural ones. An exact checker tells the agent that it has failed; detecting failure without one is a separate problem. At most 90 failures are studied. Simulations suggest a margin of about 8 points either way on the primary comparison, so small effects cannot be seen.
 
 \section{Conclusion}
 Finding the faulty step is a means, not an end. Our analysis indicates that its worth depends on the guidance it provides, on what a restart would cost, and on where its mistakes fall, and that accuracy alone can mislead. Whether these conclusions hold for real agents is an empirical question, which the protocol above is designed to answer.

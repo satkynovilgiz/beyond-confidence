@@ -18,6 +18,9 @@ def main(argv=None) -> int:
     a = s.add_parser("analyze", help="write metrics.json and report.md")
     a.add_argument("run")
     a.add_argument("--lam", type=float, default=A.LAM_MAIN)
+    c = s.add_parser("check", help="analyze and apply the continuation rule; exits with 2 if a check fails")
+    c.add_argument("run")
+    c.add_argument("--lam", type=float, default=A.LAM_MAIN)
     x = p.parse_args(argv)
     try:
         if x.cmd == "run":
@@ -25,6 +28,10 @@ def main(argv=None) -> int:
         else:
             M = A.analyze(x.run, x.lam)
             print(("MOCK, not results. " if M["run"]["is_mock"] else "") + f"Wrote {x.run}/report.md")
+            if x.cmd == "check":
+                for k in M["checks"]:
+                    print(f"{'pass' if k['ok'] else 'FAIL'}  {k['check']}: {k['value']:.2f} (rule {k['rule']})")
+                return 0 if all(k["ok"] for k in M["checks"]) else 2
     except (runner.RunError, ProviderError, ValueError, FileNotFoundError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

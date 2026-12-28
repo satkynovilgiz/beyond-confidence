@@ -6,4 +6,4 @@ provider:
   model: Qwen/Qwen3-4B
   extra_body: {chat_template_kwargs: {enable_thinking: false}}
 workers: 16
-limits: {max_calls: 16000, max_total_tokens: 12000000}
+limits: {max_calls: 40000, max_total_tokens: 25000000}

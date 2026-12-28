@@ -66,10 +66,10 @@ def pipeline(k=1.0):
     use(8 * k)
     fs = 8 * k
     fig, ax = canvas(7.2 * k, 3.0 * k, 14.4, 6.0)
-    top = [("1  Attempt", "36 tasks, 5 conditions\nmaths, science, planning", PALE["navy"], NAVY),
+    top = [("1  Attempt", "72 tasks, 5 conditions\nmaths, science, planning", PALE["navy"], NAVY),
            ("2  Fail", "Exact checker marks\nfailed runs", PALE["fault"], FAULT),
            ("3  Diagnose", "Model gives a probability\nfor every step", PALE["teal"], TEAL),
-           ("4  Branch", "Resume after every step,\nwith and without a pointer", PALE["green"], GREEN)]
+           ("4  Branch", "Resume after every step,\nunder three notes", PALE["green"], GREEN)]
     for i, (t, b, fc, ec) in enumerate(top):
         box(ax, 0.1 + i * 3.62, 3.75, 3.2, 1.75, t, b, fc, ec, fs)
         if i:

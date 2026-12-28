@@ -41,11 +41,11 @@ The expected-value rule uses the exact posterior for the pattern. A real policy 
 Arithmetic & Profit of a workshop after materials and rent & \texttt{calc} & Exact number\\
 Science lookup & Energy to heat a block of a fictional material to its melting point & \texttt{lookup}, \texttt{calc} & Exact number\\
 Planning & Rearrange three items in four rooms, one item to a room & \texttt{move}, \texttt{inspect} & Final state\\\bottomrule\end{tabularx}\end{table}
-Numbers and materials are generated, so the exact tasks cannot be in training data, although the problem types are common. Every reference solution needs at least four tool calls.
+Numbers and materials are generated, so the exact tasks cannot be in training data, although the problem types are common. Every reference solution needs at least four tool calls. The calculator takes one operation per call, so an agent cannot collapse a task into one step.
 
 \section{Faults}
 \begin{itemize}
-\item A fault fires on the first eligible route-A call (\emph{early}) or on the call before last in the reference solution (\emph{late}).
+\item A fault fires on one route-A call. Its position is drawn at random from the first half (\emph{early}) or the second half (\emph{late}) of the reference solution, so that no fixed guess can name it reliably.
 \item In arithmetic and lookup tasks the returned number is changed. In planning tasks a move reports success but does nothing.
 \item A \emph{transient} fault affects one call. A \emph{persistent} fault affects every identical request on route A.
 \item Route B never fails. The agent is told that it is an independent backup.
@@ -63,9 +63,9 @@ The exact text is in \texttt{src/recoverlab/agent.py}. The main messages are:
 \section{Settings}
 \begin{table}[h]\centering\small\caption{Pilot settings.}
 \begin{tabular}{ll}\toprule Setting & Value\\\midrule
-Tasks per domain & 12\\Runs per task & 5 (1 clean, 4 with a fault)\\Steps per attempt & at most 10\\Tokens per action, per diagnosis & 160, 256\\
-Failures studied per domain & at most 15, in a seeded random order\\Repeats per branch & 2 (6 for restarts)\\Temperature & 0.7 for actions, 0 for diagnosis\\
-Seed & 20261227\\Hard limits & 16{,}000 calls, 12 million tokens\\\bottomrule\end{tabular}\end{table}
+Tasks per domain & 24\\Runs per task & 5 (1 clean, 4 with a fault)\\Steps per attempt & at most 12\\Tokens per action, per diagnosis & 160, 256\\
+Failures studied per domain & at most 30, in a seeded random order\\Repeats per branch & 2 (6 for restarts)\\Temperature & 0.7 for actions, 0 for diagnosis\\
+Seed & 20261227\\Hard limits & 40{,}000 calls, 25 million tokens\\\bottomrule\end{tabular}\end{table}
 Cost is prompt plus completion tokens. Results are also computed with prompt tokens weighted by 0 and by 0.1, because servers can cache repeated prompts.
 
 \section{Statistical analysis}
@@ -74,9 +74,12 @@ Cost is prompt plus completion tokens. Results are also computed with prompt tok
 \item \textbf{Learned policies:} five-fold cross-fitting by task, then leaving out one domain at a time.
 \item \textbf{Controlled accuracy:} for accuracy $a$, outcomes are averaged over the recorded branches with weight $a$ on the true step and $(1-a)/(T-1)$ on each other step. The model's own diagnosis price is charged.
 \item \textbf{Equal cost:} restarts are drawn without replacement from the recorded ones until one succeeds or the budget runs out. A final attempt that is only partly funded counts in proportion.
+\item \textbf{Break-even accuracy:} the measured gain is linear in accuracy, so each resample of tasks gives one crossing point.
+\item \textbf{Buying decision:} the gain from a diagnosis is estimated on tasks that the outcome models were not fitted to.
 \item \textbf{Best action per failure:} chosen on half of the repeats and scored on the other half, so that lucky repeats do not inflate it.
 \end{itemize}
-The pilot is exploratory. No multiple-testing correction is applied and no claim of significance will be made from it.
+\paragraph{Primary comparison.} Success of diagnosing and trusting the most likely step, minus success of repeated warned restarts of equal cost, paired within failures. All other comparisons are exploratory and are not adjusted.
+\paragraph{Sample size.} We simulated the primary comparison with assumed success rates (55\% without guidance, 75\% with it, 10\% with the fault kept) and tasks of varying difficulty. The mean half-width of the interval was 11.7 points with 45 failures from 36 tasks, where intervals covered the true value 89\% of the time. With the chosen design, up to 90 failures from 72 tasks, it was 8.4 points with 92\% coverage. Both fall short of the nominal 95\%, so intervals that barely exclude zero must be read with care. The script is \texttt{scripts/design\_precision.py}.
 
 \section{How the literature was read}
 Searches of two scholarly indexes and the web were made on 27 December 2026. Preprints from the last few weeks may be missing.

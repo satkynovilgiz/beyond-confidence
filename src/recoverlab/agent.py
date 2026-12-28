@@ -101,12 +101,14 @@ def branch(call, task: Task, base: dict, r: int, note_kind: str, max_steps: int,
         raise ValueError((note_kind, r))
     res = run_agent(call, task, env, steps[:r], note, r + max_steps, max_tokens, seed, {"base": base, "r": r})
     return {k: res[k] for k in ("calls", "prompt_tokens", "completion_tokens", "success", "answered", "truncated")} | {
-        "n_new_steps": len(res["steps"]) - r}
+        "n_new_steps": len(res["steps"]) - r, "fault_returned": env.hits, "answer": res["answer"],
+        "new_steps": [[s["shown"], s["obs"]] for s in res["steps"][r:]]}
 
 
 def branch_cells(T: int) -> list[tuple[int, str]]:
-    """Every rollback point with and without a pointer to the suspected step."""
-    return ([(r, "plain") for r in range(T)] + [(r, "flagged") for r in range(T)] + [(0, "generic"), (T, "reconsider")])
+    """Every rollback point under three notes: none, a general warning, and a pointer to the suspected step.
+    The general warning is the control that separates knowing THAT something failed from knowing WHERE."""
+    return ([(r, "plain") for r in range(T)] + [(r, "flagged") for r in range(T)] + [(r, "generic") for r in range(T)] + [(T, "reconsider")])
 
 
 def parse_posterior(text: str, T: int) -> list[float] | None:
