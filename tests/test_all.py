@@ -50,16 +50,13 @@ def test_math_answers_match_an_independent_calculation():
             g = (n[0]*n[1]*n[2] - n[0]*n[3] - n[4]) * n[5]
         assert g == t.gold, t.question
 
-
 @pytest.mark.parametrize("bad", ["__import__('os')", "2**99", "a+1", "(1).real", "[1]*9", "1 if 1 else 2", "9"*201])
 def test_calculator_accepts_arithmetic_only(bad):
     with pytest.raises((ValueError, SyntaxError)):
         safe_eval(bad)
 
-
 def test_calculator():
     assert safe_eval("1,200*3") == 3600 and safe_eval("-(4+2)/3") == -2 and safe_eval("7/2") == 3.5
-
 
 def test_transient_and_persistent_faults():
     a = {"tool": "calc", "expression": "6*7", "route": "A"}
