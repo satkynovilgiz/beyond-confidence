@@ -1,0 +1,9 @@
+name: pilot-qwen3-4b-vllm
+# GPU run. Start the server with scripts/serve_vllm.sh first.
+provider:
+  type: openai_compatible
+  base_url: http://localhost:8000/v1
+  model: Qwen/Qwen3-4B
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+workers: 16
+limits: {max_calls: 16000, max_total_tokens: 12000000}

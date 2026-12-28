@@ -1,0 +1,4 @@
+name: mock
+# Software test only. Never report this output.
+provider: {type: mock, seed: 1}
+limits: {max_calls: 20000, max_total_tokens: 30000000}

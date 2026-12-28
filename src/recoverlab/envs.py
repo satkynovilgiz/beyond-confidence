@@ -1,0 +1,254 @@
+"""Three resettable environments with exact success checks.
+
+Every task needs several tool calls. Route "A" is the normal route and route
+"B" is an independent backup. Faults are injected on route A only, so a fault
+can always be recovered from. All content is original and generated.
+"""
+from __future__ import annotations
+
+import ast
+import operator
+import random
+import re
+from collections import deque
+from dataclasses import dataclass, field
+
+DOMAINS = ("math", "science", "planning")
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+        ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
+
+
+def safe_eval(expr: str):
+    """Arithmetic only. No names, calls, powers or attribute access."""
+    if len(expr) > 200:
+        raise ValueError("expression too long")
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and type(n.value) in (int, float) and abs(n.value) < 1e12:
+            return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in _OPS:
+            return _OPS[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
+            return -ev(n.operand)
+        raise ValueError("only numbers and + - * / // % are allowed")
+    v = ev(ast.parse(expr.replace(",", "").strip(), mode="eval"))
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+@dataclass
+class Task:
+    task_id: str
+    domain: str
+    question: str
+    gold: object                      # number, or the goal placement for planning
+    data: dict = field(default_factory=dict)
+    n_gold: int = 0                   # tool calls in the reference solution
+
+
+# ---------- generation ----------
+
+def _math(rng, i):
+    n, p, k, d, g = rng.randint(12, 38), rng.randint(13, 47), rng.randint(3, 9), rng.randint(11, 29), rng.randint(2, 6)
+    kind = i % 3
+    if kind == 0:
+        q = (f"A workshop makes {n} lamps a day for {k} days. It sells every lamp for {p} coins. "
+             f"Materials cost {d} coins per lamp and rent costs {n*g} coins in total. What is the profit in coins?")
+        steps = [f"{n}*{k}", "{0}*%d" % p, "{0}*%d" % d, "{1}-{2}", "{3}-%d" % (n*g)]
+    elif kind == 1:
+        q = (f"A library has {n+k*g} shelves with {p} books each. Then {k*g} of the shelves lose {min(d, p-1)} books each. "
+             f"After that, {k} boxes with {n} books each arrive. How many books are there at the end?")
+        steps = [f"{n+k*g}*{p}", f"{k*g}*{min(d,p-1)}", "{0}-{1}", f"{k}*{n}", "{2}+{3}"]
+    else:
+        q = (f"A bus makes {k} trips a day with {n} passengers on each trip. A ticket costs {p} coins. "
+             f"Fuel costs {d} coins per trip and the driver earns {n*g} coins a day. "
+             f"How many coins are left after 7 days?")
+        steps = [f"{k}*{n}", "{0}*%d" % p, f"{k}*{d}", "{1}-{2}", "{3}-%d" % (n*g), "{4}*7"]
+    return q, steps, {}
+
+
+_MAT = ["velorite", "tarnium", "osmarite", "quillite", "bravium", "selenox", "dorvane", "kestrite"]
+
+
+def _science(rng, i):
+    a, b = rng.sample(_MAT, 2)
+    T = {m: {"density": rng.randint(3, 19), "heat_capacity": rng.randint(2, 9), "melting_point": rng.randint(310, 890)}
+         for m in (a, b)}
+    va, vb, t0 = rng.randint(4, 15), rng.randint(4, 15), rng.randint(20, 90)
+    if i % 2 == 0:
+        q = (f"Energy to heat a sample = density * volume * heat_capacity * temperature_rise. A block of {a} has a volume "
+             f"of {va} and starts at {t0} degrees. How much energy heats it exactly to its melting point?")
+        steps = [("lookup", a, "density"), ("lookup", a, "heat_capacity"), ("lookup", a, "melting_point"),
+                 "{2}-%d" % t0, "{0}*%d*{1}*{3}" % va]
+    else:
+        q = (f"Mass = density * volume. A block of {a} has volume {va} and a block of {b} has volume {vb}. Both are heated by "
+             f"{t0} degrees, and energy = mass * heat_capacity * temperature_rise. How much energy do the two blocks need together?")
+        steps = [("lookup", a, "density"), ("lookup", a, "heat_capacity"), ("lookup", b, "density"),
+                 ("lookup", b, "heat_capacity"), "{0}*%d*{1}*%d" % (va, t0), "{2}*%d*{3}*%d" % (vb, t0), "{4}+{5}"]
+    return q, steps, {"table": T}
+
+
+ROOMS = ("north", "south", "east", "west")
+
+
+def plan(start: dict, goal: dict) -> list[tuple[str, str]]:
+    """Shortest move list. One item per room, one item moved at a time."""
+    items = sorted(start)
+    s0, g = tuple(start[i] for i in items), tuple(goal[i] for i in items)
+    seen, q = {s0: None}, deque([s0])
+    while q:
+        s = q.popleft()
+        if s == g:
+            out = []
+            while seen[s] is not None:
+                s, mv = seen[s]
+                out.append(mv)
+            return out[::-1]
+        for j, it in enumerate(items):
+            for r in ROOMS:
+                if r not in s:
+                    t = s[:j] + (r,) + s[j+1:]
+                    if t not in seen:
+                        seen[t] = (s, (it, r))
+                        q.append(t)
+    raise ValueError("no plan")
+
+
+def _planning(rng, i):
+    items = ["crate", "drum", "pallet"]
+    while True:
+        s = dict(zip(items, rng.sample(ROOMS, 3)))
+        g = dict(zip(items, rng.sample(ROOMS, 3)))
+        if len(plan(s, g)) >= 4:
+            break
+    where = lambda d: ", ".join(f"{k} in {v}" for k, v in d.items())
+    q = (f"There are four rooms: north, south, east, west. A room holds at most one item. Now: {where(s)}. "
+         f"Goal: {where(g)}. Move the items one at a time until the goal is reached.")
+    return q, None, {"start": s, "goal": g}
+
+
+def solve_chain(steps, table):
+    v = []
+    for s in steps:
+        v.append(table[s[1]][s[2]] if isinstance(s, tuple) else safe_eval(s.format(*v)))
+    return v
+
+
+def make_task(domain: str, i: int, seed: int) -> Task:
+    rng = random.Random(f"{seed}|{domain}|{i}")
+    q, steps, data = {"math": _math, "science": _science, "planning": _planning}[domain](rng, i)
+    if domain == "planning":
+        return Task(f"{domain}-{i:03d}", domain, q, data["goal"], data, len(plan(data["start"], data["goal"])))
+    data["steps"] = steps
+    return Task(f"{domain}-{i:03d}", domain, q, solve_chain(steps, data.get("table"))[-1], data, len(steps))
+
+
+def make_tasks(n_per_domain: int, seed: int, domains=DOMAINS) -> list[Task]:
+    return [make_task(d, i, seed) for d in domains for i in range(n_per_domain)]
+
+
+TOOL_DOC = {
+    "math": 'calc: {"tool": "calc", "expression": "12*7", "route": "A"}',
+    "science": ('lookup: {"tool": "lookup", "material": "NAME", "property": "density" | "heat_capacity" | "melting_point", "route": "A"}\n'
+                'calc: {"tool": "calc", "expression": "12*7", "route": "A"}'),
+    "planning": ('move: {"tool": "move", "item": "crate", "room": "north", "route": "A"}\n'
+                 'inspect (shows where every item really is): {"tool": "inspect"}'),
+}
+
+
+# ---------- execution ----------
+
+@dataclass
+class Fault:
+    """A silent fault. It fires on the n-th route-A result-bearing call.
+    transient: that one call is wrong. persistent: the same request stays wrong on route A."""
+    nth: int
+    kind: str                         # "transient" or "persistent"
+    step: int | None = None           # set when it fires (1-based agent step)
+    key: str | None = None
+
+
+def corrupt(v, rng):
+    if isinstance(v, float):
+        return round(v * rng.choice([0.8, 1.1, 1.25]), 4)
+    d = max(1, abs(v) // 10)
+    return v + rng.choice([-1, 1]) * rng.choice([d, 2 * d, 10 if abs(v) > 40 else 1])
+
+
+class Env:
+    """`replay` rebuilds an earlier state, including any fault that fired there."""
+
+    def __init__(self, task: Task, fault: Fault | None = None, fresh_fault: bool = True):
+        self.t, self.fault, self.fresh = task, fault, fresh_fault
+        self.place = dict(task.data.get("start", {}))
+        self.i = self.n_faultable = 0
+        self.replaying = False
+
+    def step(self, a: dict | None) -> str:
+        self.i += 1
+        if not isinstance(a, dict):
+            return "ERROR: the reply was not one valid JSON action"
+        try:
+            return self._run(a)
+        except (KeyError, ValueError, TypeError, SyntaxError, ZeroDivisionError, OverflowError, AttributeError, RecursionError, MemoryError) as e:
+            return f"ERROR: {type(e).__name__}: {str(e)[:120]}"
+
+    def _faulty(self, key: str, route: str) -> bool:
+        f = self.fault
+        if f is None or route != "A":
+            return False
+        self.n_faultable += 1
+        if f.step is None:
+            if self.fresh and self.n_faultable == f.nth:
+                f.step, f.key = self.i, key
+                return True
+            return False
+        # A transient fault is part of the past only. It never fires again after a rollback.
+        return key == f.key and (f.kind == "persistent" or (self.replaying and self.i == f.step))
+
+    def _run(self, a: dict) -> str:
+        tool, route, dom = a.get("tool"), str(a.get("route", "A")).upper(), self.t.domain
+        if route not in ("A", "B"):
+            raise ValueError("route must be A or B")
+        if tool == "calc" and dom in ("math", "science"):
+            expr = str(a["expression"])
+            v, key = safe_eval(expr), "calc|" + re.sub(r"\s", "", expr)
+        elif tool == "lookup" and dom == "science":
+            m, p = str(a["material"]).lower().strip(), str(a["property"]).lower().strip()
+            if m not in self.t.data["table"] or p not in self.t.data["table"][m]:
+                raise ValueError("unknown material or property")
+            v, key = self.t.data["table"][m][p], f"lookup|{m}|{p}"
+        elif tool == "inspect" and dom == "planning":
+            return "; ".join(f"{k} in {r}" for k, r in self.place.items())
+        elif tool == "move" and dom == "planning":
+            it, room = str(a["item"]).lower().strip(), str(a["room"]).lower().strip()
+            if it not in self.place or room not in ROOMS:
+                raise ValueError("unknown item or room")
+            if room in self.place.values():
+                raise ValueError(f"{room} is occupied")
+            if not self._faulty(f"move|{it}|{room}", route):
+                self.place[it] = room
+            return f"moved {it} to {room}"
+        else:
+            raise ValueError("unknown tool")
+        if self._faulty(key, route):
+            v = corrupt(v, random.Random(f"{self.t.task_id}|{key}"))
+        return str(round(v, 6) if isinstance(v, float) else v)
+
+    def success(self, answer) -> bool:
+        if self.t.domain == "planning":
+            return self.place == self.t.gold
+        try:
+            return abs(float(str(answer).replace(",", "").strip()) - self.t.gold) <= 1e-6 * max(1, abs(self.t.gold))
+        except (TypeError, ValueError):
+            return False
+
+
+def replay(task: Task, fault: Fault | None, actions: list) -> Env:
+    env = Env(task, fault, fresh_fault=False)
+    env.replaying = True
+    for a in actions:
+        env.step(a)
+    env.replaying = False
+    return env

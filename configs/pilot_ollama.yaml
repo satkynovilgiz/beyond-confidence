@@ -1,0 +1,8 @@
+name: pilot-qwen3-4b-ollama
+# Your own computer. Slow without a GPU, so start with a smoke test.
+provider:
+  type: openai_compatible
+  base_url: http://localhost:11434/v1
+  model: qwen3:4b
+  extra_body: {reasoning_effort: none}
+limits: {max_calls: 16000, max_total_tokens: 12000000}

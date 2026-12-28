@@ -1,0 +1,169 @@
+"""Collect failures, diagnose them and run every recovery branch.
+
+Each model call is saved as soon as it finishes. Repeating the same command
+resumes the run without paying twice.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import platform
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+import yaml
+
+from . import __version__, agent
+from .envs import DOMAINS, Env, Fault, make_tasks
+from .providers import make_provider
+
+DEFAULTS = {"tasks_per_domain": 12, "domains": list(DOMAINS), "seed": 20261227, "max_steps": 10, "act_tokens": 160,
+            "diagnose_tokens": 256, "branch_reps": 2, "restart_reps": 6, "max_failures_per_domain": 15, "workers": 1}
+
+
+class RunError(RuntimeError):
+    pass
+
+
+def load_config(path) -> dict:
+    cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    miss = {"name", "provider", "limits"} - set(cfg)
+    extra = set(cfg) - {"name", "provider", "limits"} - set(DEFAULTS)
+    if miss or extra:
+        raise RunError(f"Config problem. Missing: {sorted(miss)}. Unknown: {sorted(extra)}.")
+    return {**DEFAULTS, **cfg}
+
+
+def sha(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+class Client:
+    """Cached, limited, thread-safe access to the model."""
+
+    def __init__(self, provider, path: Path, limits: dict):
+        self.p, self.path, self.lim, self.d = provider, path, limits, {}
+        self.lock, self.new = threading.Lock(), 0
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue               # half-written line after a crash
+                self.d[r["key"]] = r["result"]
+        self.tokens = sum(r["prompt_tokens"] + r["completion_tokens"] for r in self.d.values())
+        self.started = len(self.d)
+
+    def __call__(self, req) -> dict:
+        key = hashlib.sha256(json.dumps([self.p.identity, req.prompt, req.max_tokens, req.temperature, req.seed],
+                                        sort_keys=True).encode()).hexdigest()
+        with self.lock:
+            if key in self.d:
+                return self.d[key]
+            if self.started >= self.lim["max_calls"] or self.tokens >= self.lim["max_total_tokens"]:
+                raise RunError(f"Safety limit reached ({self.started} calls, {self.tokens:,} tokens). Finished calls are "
+                               "saved. Raise the limits in the config to continue.")
+            self.started += 1
+        try:
+            r = self.p.generate(req).as_dict()
+        except BaseException:
+            with self.lock:
+                self.started -= 1
+            raise
+        with self.lock:
+            self.d[key] = r
+            self.new += 1
+            self.tokens += r["prompt_tokens"] + r["completion_tokens"]
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"key": key, "result": r}, ensure_ascii=False) + "\n")
+        return r
+
+
+def subseed(*parts) -> int:
+    return int(hashlib.sha256("|".join(map(str, parts)).encode()).hexdigest()[:8], 16) % 2**31
+
+
+def conditions(task) -> list[tuple[str, Fault | None]]:
+    """One clean run and four faulted runs: early or late, transient or persistent."""
+    early, late = 1, max(2, task.n_gold - 1)
+    return [("clean", None)] + [(f"{w}-{k}", Fault(n, k)) for w, n in (("early", early), ("late", late))
+                                for k in ("transient", "persistent")]
+
+
+def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
+    out, provider = Path(out), make_provider(cfg["provider"])
+    if provider.is_mock and "mock" not in out.name.lower():
+        raise RunError("A mock run must be written to a folder with 'mock' in its name")
+    out.mkdir(parents=True, exist_ok=True)
+    settings = {k: cfg[k] for k in DEFAULTS if k != "workers"} | {"limit_tasks": limit_tasks}
+    prompts = [agent.RULES, agent.GENERIC, agent.FLAGGED, agent.RECONSIDER, agent.OUT_OF_STEPS, agent.DIAGNOSE]
+    fp = hashlib.sha256(json.dumps([provider.identity, settings, prompts, __version__], sort_keys=True).encode()).hexdigest()
+    mpath = out / "manifest.json"
+    if mpath.exists() and json.loads(mpath.read_text())["fingerprint"] != fp:
+        raise RunError(f"{out} holds a run with other settings. Use a new output folder.")
+    mpath.write_text(json.dumps({"fingerprint": fp, "is_mock": provider.is_mock, "complete": False}))
+
+    call, seed = Client(provider, out / "calls.jsonl", cfg["limits"]), cfg["seed"]
+    n = min(limit_tasks or cfg["tasks_per_domain"], cfg["tasks_per_domain"])
+    tasks = make_tasks(n, seed, cfg["domains"])
+
+    def pmap(fn, xs):
+        if cfg["workers"] == 1:
+            return [fn(x) for x in xs]
+        with ThreadPoolExecutor(cfg["workers"]) as ex:
+            return list(ex.map(fn, xs))
+
+    def base(x):
+        task, name, fault = x
+        env = Env(task, fault)
+        r = agent.run_agent(call, task, env, [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, task.task_id, name))
+        fired = bool(fault and fault.step)
+        return {"run_id": f"{task.task_id}/{name}", "task_id": task.task_id, "domain": task.domain, "condition": name,
+                "fault": asdict(fault) if fired else None, "fault_fired": fired, **r}
+
+    work = [(t, name, f) for t in tasks for name, f in conditions(t)]
+    runs = pmap(base, work)
+    by_task = {t.task_id: t for t in tasks}
+    log(f"{len(runs)} first attempts, {sum(not r['success'] for r in runs)} failed")
+
+    # A failure enters the study if the agent took at least two steps, whether or not it answered.
+    # Tasks are taken in a seeded random order so that the cap does not favour any condition.
+    chosen, count = [], {}
+    for r in sorted(runs, key=lambda r: subseed(seed, "pick", r["run_id"])):
+        if not r["success"] and len(r["steps"]) >= 2 and count.get(r["domain"], 0) < cfg["max_failures_per_domain"]:
+            count[r["domain"]] = count.get(r["domain"], 0) + 1
+            chosen.append(r["run_id"])
+    failures = [r for r in runs if r["run_id"] in set(chosen)]
+
+    def recover(b):
+        task, T = by_task[b["task_id"]], len(b["steps"])
+        diag = agent.diagnose(call, task, b, cfg["diagnose_tokens"], seed)
+        cells = []
+        for r, note in agent.branch_cells(T):
+            reps = cfg["restart_reps"] if r == 0 and note in ("plain", "generic") else cfg["branch_reps"]
+            for k in range(reps):
+                res = agent.branch(call, task, b, r, note, cfg["max_steps"], cfg["act_tokens"],
+                                   subseed(seed, b["run_id"], r, note, k))
+                cells.append({"r": r, "note": note, "rep": k, **res})
+        return {"run_id": b["run_id"], "task_id": b["task_id"], "domain": b["domain"], "condition": b["condition"],
+                "T": T, "fault_step": b["fault"]["step"] if b["fault"] else None,
+                "fault_kind": b["fault"]["kind"] if b["fault"] else None,
+                "answered": b["answered"], "n_errors": sum(s["obs"].startswith("ERROR") for s in b["steps"]),
+                "base_tokens": b["prompt_tokens"] + b["completion_tokens"], "diagnosis": diag, "branches": cells}
+
+    records = pmap(recover, failures)
+    for name, rows in (("runs.jsonl", runs), ("recoveries.jsonl", records)):
+        (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    man = {"name": cfg["name"], "is_mock": provider.is_mock, "complete": True, "fingerprint": fp, "provider": provider.identity,
+           "served_models": sorted({r["model"] for r in call.d.values()}), "settings": settings,
+           "reportable": not provider.is_mock and limit_tasks is None, "n_runs": len(runs), "n_failures_studied": len(records),
+           "n_failures_total": sum(not r["success"] for r in runs), "calls": len(call.d), "tokens": call.tokens,
+           "runs_sha256": sha(out / "runs.jsonl"), "recoveries_sha256": sha(out / "recoveries.jsonl"),
+           "recoverlab": __version__, "python": platform.python_version(),
+           "finished_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+    mpath.write_text(json.dumps(man, indent=2) + "\n", encoding="utf-8")
+    log(f"{len(records)} failures studied. {call.new} new calls, {call.tokens:,} tokens in total.")
+    return out
