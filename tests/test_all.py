@@ -132,6 +132,10 @@ def test_parse_action():
     assert agent.parse_action('Sure! {"tool": "calc", "expression": "1+1"} ok {"x":1}')["tool"] == "calc"
     assert agent.parse_action('<think>{"answer": 1}</think>{"answer": 2}') == {"answer": 2}
     assert agent.parse_action("no json {") is None
+    a = {"tool": "calc", "expression": "32*31", "route": "A"}
+    for t in ({"tool_call": a}, {"name": "calc", "arguments": {"expression": "32*31", "route": "A"}},
+              {"tool_call": {"name": "calc", "arguments": {"expression": "32*31", "route": "A"}}}):
+        assert agent.parse_action(json.dumps(t)) == a
 
 
 def test_parse_posterior():

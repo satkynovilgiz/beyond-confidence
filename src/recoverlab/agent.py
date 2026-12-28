@@ -50,8 +50,18 @@ def parse_action(text: str) -> dict | None:
         except json.JSONDecodeError:
             continue
         if isinstance(o, dict):
-            return o
+            return unwrap(o)
     return None
+
+
+def unwrap(o: dict) -> dict:
+    """Models often wrap an action in the format they were trained on. The content is the same action."""
+    for k in ("tool_call", "function_call", "action"):
+        if set(o) - {"thought"} == {k} and isinstance(o[k], dict):
+            o = o[k]
+    if "tool" not in o and isinstance(o.get("name"), str) and isinstance(o.get("arguments"), dict):
+        o = {"tool": o["name"], **o["arguments"]}
+    return o
 
 
 def render(task: Task, steps: list[dict], note: str = "") -> str:
