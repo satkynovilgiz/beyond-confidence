@@ -1,0 +1,11 @@
+name: pilot-hosted-qwen3-next-plan
+# No GPU needed: an open-weight model through Vercel AI Gateway (as above, and each attempt starts with a written plan, 28 December 2026).
+provider:
+  type: openai_compatible
+  base_url: https://ai-gateway.vercel.sh/v1
+  model: alibaba/qwen3-next-80b-a3b-instruct
+  api_key_env: AI_GATEWAY_API_KEY
+  send_seed: false
+plan_tokens: 400
+workers: 12
+limits: {max_calls: 60000, max_total_tokens: 40000000}

@@ -14,7 +14,7 @@ On your own GPU machine:
 
 ```bash
 pip install vllm -e .
-python scripts/run_pilot.py
+python scripts/run_pilot.py --model qwen3-14b
 ```
 
 ## Route B: hosted model, no GPU
