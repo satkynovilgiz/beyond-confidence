@@ -301,6 +301,14 @@ def test_records_use_the_same_line_endings_on_every_system(mock_run):
     assert all(b"\r" not in (mock_run / f).read_bytes() for f in ("runs.jsonl", "recoveries.jsonl"))
 
 
+def test_practice_gate(tmp_path, monkeypatch):
+    lines = []
+    ok = runner.practice({**CFG, "provider": {"type": "mock", "p_slip": 0.0}}, tmp_path / "mock-p", n=4, log=lines.append)
+    assert ok["passed"] and ok["success"] == 1 and "100%" in lines[-2] and (tmp_path / "mock-p/progress.log").exists()
+    bad = runner.practice({**CFG, "provider": {"type": "mock", "p_slip": 0.9}}, tmp_path / "mock-q", n=4, log=lambda *_: None)
+    assert not bad["passed"]
+
+
 def test_edited_records_are_rejected(tmp_path):
     p = runner.run({**CFG, "tasks_per_domain": 1}, tmp_path / "mock-e", log=lambda *_: None)
     with open(p / "recoveries.jsonl", "a") as f:

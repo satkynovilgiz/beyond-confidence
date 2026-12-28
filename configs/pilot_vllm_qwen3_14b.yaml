@@ -1,0 +1,9 @@
+name: pilot-qwen3-14b-vllm
+# Stronger model for a T4 (4-bit weights, about 10 GB, a tight fit on a 16 GB GPU). Used if Qwen3-4B does not pass the practice test.
+provider:
+  type: openai_compatible
+  base_url: http://localhost:8000/v1
+  model: Qwen/Qwen3-14B-AWQ
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+workers: 16
+limits: {max_calls: 90000, max_total_tokens: 70000000}

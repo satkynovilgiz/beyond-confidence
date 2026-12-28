@@ -131,6 +131,43 @@ class Progress:
             f.write(f"{dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')} {line}\n")
 
 
+PRACTICE_RULES = {"overall": 0.8, "each domain": 0.6}
+
+
+def practice(cfg: dict, out, n: int = 16, seed: int | None = None, log=lambda *a: print(*a, flush=True)) -> dict:
+    """Fault-free tasks that belong to neither the smoke test nor the study. The model must pass before anything else runs."""
+    out, provider = Path(out), make_provider(cfg["provider"])
+    out.mkdir(parents=True, exist_ok=True)
+    seed = cfg["seed"] + 2 if seed is None else seed
+    call = Client(provider, out / "calls.jsonl", cfg["limits"])
+    tasks, bar = make_tasks(n, seed, cfg["domains"]), Progress(call, log, out / "progress.log")
+    bar.phase("fault-free practice", len(tasks))
+
+    def one(t):
+        r = agent.run_agent(call, t, Env(t), [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, t.task_id, "practice"))
+        bar.step()
+        return {"task_id": t.task_id, "domain": t.domain, "question": t.question, "gold": t.gold, **r}
+
+    with ThreadPoolExecutor(cfg["workers"]) as ex:
+        rows = list(ex.map(one, tasks))
+    rate = lambda k, d=None: (lambda x: sum(x) / len(x))([r[k] for r in rows if d in (None, r["domain"])])
+    steps = [s for r in rows for s in r["steps"]]
+    res = {"model": provider.identity.get("model", "mock"), "is_mock": provider.is_mock, "recoverlab": __version__, "seed": seed, "n": len(rows),
+           "success": rate("success"), "answered": rate("answered"),
+           "by_domain": {d: {"success": rate("success", d), "answered": rate("answered", d)} for d in cfg["domains"]},
+           "invalid_json": sum(s["action"] is None for s in steps) / max(1, len(steps)),
+           "errors_per_step": sum(s["obs"].startswith("ERROR") for s in steps) / max(1, len(steps)),
+           "truncated": sum(r["truncated"] for r in rows), "calls": len(call.d), "tokens": call.tokens, "rules": PRACTICE_RULES}
+    res["passed"] = (res["success"] >= PRACTICE_RULES["overall"] and res["invalid_json"] <= .1
+                     and all(v["success"] >= PRACTICE_RULES["each domain"] for v in res["by_domain"].values()))
+    (out / "transcripts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+    (out / "practice.json").write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+    log(f"{provider.identity.get('model', 'mock')}: {res['success']:.0%} of {len(rows)} fault-free tasks solved (needs {PRACTICE_RULES['overall']:.0%}); "
+        + ", ".join(f"{d} {v['success']:.0%}" for d, v in res["by_domain"].items()) + f" (each needs {PRACTICE_RULES['each domain']:.0%}); "
+        f"invalid JSON {res['invalid_json']:.0%}. " + ("PASSED" if res["passed"] else "NOT PASSED"))
+    return res
+
+
 def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a, flush=True)) -> Path:
     out, provider = Path(out), make_provider(cfg["provider"])
     if provider.is_mock and "mock" not in out.name.lower():

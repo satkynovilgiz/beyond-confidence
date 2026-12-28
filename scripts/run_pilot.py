@@ -1,8 +1,8 @@
-"""Run the whole pilot on a GPU machine: start the model, smoke test, check, full run, report, zip.
+"""Run the pilot on a GPU machine: start the model, practice, smoke test, estimate and, if asked, the full study.
 
-    python scripts/run_pilot.py                      # Qwen3-4B
-    python scripts/run_pilot.py --model phi4mini     # second model
-    python scripts/run_pilot.py --smoke-only
+    python scripts/run_pilot.py                      # validate only: practice, smoke test, time estimate
+    python scripts/run_pilot.py --full               # the same, then the full study
+    python scripts/run_pilot.py --model qwen3-8b     # stronger model
 
 Finished calls are saved. After an interruption, run the same command again.
 """
@@ -19,9 +19,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIGS = {"qwen3-4b": "pilot_vllm.yaml", "phi4mini": "pilot_vllm_phi4mini.yaml"}
+CONFIGS = {"qwen3-4b": "pilot_vllm.yaml", "qwen3-8b": "pilot_vllm_qwen3_8b.yaml", "qwen3-14b": "pilot_vllm_qwen3_14b.yaml",
+           "phi4mini": "pilot_vllm_phi4mini.yaml"}
 # The plain tag "qwen3:4b" now points to the separate thinking-only model, so the original is named in full.
-OLLAMA = {"qwen3-4b": "qwen3:4b-q4_K_M", "phi4mini": "phi4-mini"}
+OLLAMA = {"qwen3-4b": "qwen3:4b-q4_K_M", "qwen3-8b": "qwen3:8b", "qwen3-14b": "qwen3:14b", "phi4mini": "phi4-mini"}
 
 
 def up(url, proc, minutes, log):
@@ -51,7 +52,7 @@ def start_vllm(cfg, out):
     log = out / "server.log"
     p = subprocess.Popen([str(exe), "serve", cfg["provider"]["model"], "--dtype", dtype, "--max-model-len", "8192",
                           "--gpu-memory-utilization", "0.85", "--seed", "20261227", "--port", "8000"],
-                         stdout=open(log, "w"), stderr=subprocess.STDOUT)
+                         stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
     print(f"Starting vLLM ({dtype}). The first start downloads the model, so it can take 5 to 15 minutes.", flush=True)
     if up("http://localhost:8000/health", p, 30, log):
         return p
@@ -73,16 +74,22 @@ def start_ollama(name, cfg, out):
     cfg["name"] += "-ollama"
     cfg["workers"] = 8
     cfg["provider"] = {"type": "openai_compatible", "base_url": "http://localhost:11434/v1", "model": OLLAMA[name],
-                       **({"extra_body": {"reasoning_effort": "none"}} if name == "qwen3-4b" else {})}
+                       **({"extra_body": {"reasoning_effort": "none"}} if name.startswith("qwen3") else {})}
     return p
+
+
+def record_environment(path):
+    """What was run, on what. Kept with the results."""
+    cmds = ("git rev-parse HEAD", "git status --short", "nvidia-smi", f"{sys.executable} --version",
+            f"{sys.executable} -m pip freeze || uv pip freeze --python {sys.executable}")
+    path.write_text("".join(f"$ {c}\n" + subprocess.run(c, shell=True, capture_output=True, text=True, cwd=ROOT).stdout + "\n" for c in cmds))
 
 
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--model", choices=CONFIGS, default="qwen3-4b")
     a.add_argument("--out", default=str(ROOT / "runs"), help="folder for results, for example one on Google Drive")
-    a.add_argument("--smoke-only", action="store_true")
-    a.add_argument("--full-anyway", action="store_true", help="go on even if the smoke test fails a check")
+    a.add_argument("--full", action="store_true", help="go on to the full study if every check passes")
     x = a.parse_args()
     out = Path(x.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -93,25 +100,38 @@ def main():
     if server is None:
         raise SystemExit("STOPPED: no model server could be started. Send the text above to be diagnosed.")
     try:
-        smoke = out / f"smoke-{cfg['name']}"
+        record_environment(out / f"environment-{cfg['name']}.txt")
+        if not runner.practice(cfg, out / f"practice-{cfg['name']}")["passed"]:
+            print("\nSTOPPED: this model does not pass on fault-free tasks. Try a stronger one, for example --model qwen3-8b.")
+            return
+        smoke, t0 = out / f"smoke-{cfg['name']}", time.time()
         runner.run(cfg, smoke, limit_tasks=3)
-        M = analyze.analyze(smoke)
-        calls = [json.loads(line)["result"] for line in open(smoke / "calls.jsonl", encoding="utf-8")]
-        print("\nFirst replies:", *[repr(c["text"][:160]) for c in calls[:4]], sep="\n  ")
+        hours_smoke, M = (time.time() - t0) / 3600, analyze.analyze(smoke)
         print("\nSMOKE TEST")
         for c in M["checks"]:
             print(f"  {'pass' if c['ok'] else 'FAIL'}  {c['check']}: {c['value']:.2f} (rule {c['rule']})")
-        lat = sum(c["latency_s"] for c in calls) / len(calls)
-        print(f"  Rough time for the full run: {lat * 20000 / cfg['workers'] / 3600:.1f} hours", flush=True)
-        good = all(c["ok"] for c in M["checks"])
-        if x.smoke_only or not (good or x.full_anyway):
-            print("\nSMOKE TEST PASSED." if good else "\nSTOPPED before the full run because a check failed. Send this output to be diagnosed.")
+        n_f, runs_full = M["run"]["n_failures_studied"], cfg["tasks_per_domain"] * len(cfg["domains"]) * 5
+        first = sum(1 for _ in open(smoke / "runs.jsonl", encoding="utf-8"))
+        base = sum(json.loads(line)["calls"] for line in open(smoke / "runs.jsonl", encoding="utf-8"))
+        calls = base / first * runs_full + (M["run"]["calls"] - base) / max(1, n_f) * cfg["max_failures_per_domain"] * len(cfg["domains"])
+        k = calls / M["run"]["calls"]
+        print(f"\nESTIMATE FOR THE FULL STUDY: at most about {calls:,.0f} calls and {k * M['run']['tokens'] / 1e6:.0f}M tokens"
+              + (f", {k * hours_smoke:.1f} hours at the speed just measured." if hours_smoke > .005 else ".")
+              + " Limits: " + f"{cfg['limits']['max_calls']:,} calls, {cfg['limits']['max_total_tokens'] / 1e6:.0f}M tokens.", flush=True)
+        if not all(c["ok"] for c in M["checks"]):
+            print("\nSTOPPED before the full study because a check failed. Send this output to be diagnosed.")
+            return
+        if not x.full:
+            print("\nVALIDATION PASSED. The full study has not been started. Add --full to start it.")
             return
         full = out / cfg["name"]
         print("\nFULL RUN. Safe to interrupt: run the same command again to resume.", flush=True)
         runner.run(cfg, full)
         M = analyze.analyze(full)
         print((full / "report.md").read_text(encoding="utf-8"))
+        for extra in (f"environment-{cfg['name']}.txt", "server.log"):
+            if (out / extra).exists():
+                shutil.copy(out / extra, full)
         z = shutil.make_archive(str(out / f"results-{cfg['name']}"), "zip", out, full.name)
         print(f"\nDONE. Send this file: {z}")
     except (runner.RunError, ProviderError) as e:

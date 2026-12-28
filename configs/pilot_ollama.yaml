@@ -5,5 +5,5 @@ provider:
   base_url: http://localhost:11434/v1
   model: qwen3:4b-q4_K_M   # "qwen3:4b" now points to the separate thinking-only model
   extra_body: {reasoning_effort: none}
-limits: {max_calls: 40000, max_total_tokens: 25000000}
+limits: {max_calls: 90000, max_total_tokens: 70000000}
 workers: 4

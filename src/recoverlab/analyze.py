@@ -131,7 +131,7 @@ def checks(M) -> list[dict]:
     clean = {k: v for k, v in F.items() if k.endswith("clean")}
     n = sum(v["n"] for v in F.values())
     out = [("Fault-free runs that reach an answer", sum(v["n"] * v["answered"] for v in clean.values()) / sum(v["n"] for v in clean.values()), ">=", .8),
-           ("Fault-free runs that succeed", sum(v["n"] * v["success"] for v in clean.values()) / sum(v["n"] for v in clean.values()), ">=", .5),
+           ("Fault-free runs that succeed", sum(v["n"] * v["success"] for v in clean.values()) / sum(v["n"] for v in clean.values()), ">=", .6 if small else .8),
            ("Steps that are not valid JSON", sum(v["n"] * v["invalid_steps"] for v in F.values()) / n, "<=", .1)]
     if "locator" in M:
         out.append(("Diagnoses that can be read", M["locator"]["parsed"], ">=", .8))

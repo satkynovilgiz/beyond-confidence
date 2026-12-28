@@ -8,7 +8,7 @@ About 20,000 short calls and 6-10 million tokens per model. Two routes; either o
 2. Choose **Runtime > Change runtime type > T4 GPU > Save**.
 3. Choose **Runtime > Run all** and allow Google Drive.
 
-The notebook starts Qwen3-4B, runs a smoke test, and continues only if every check passes. Finished calls are saved to Drive. After a disconnect, choose **Run all** again.
+The notebook tests a model on fault-free tasks, runs a smoke test and prints an estimate for the full run. It stops there. The full experiment needs `--full`. Finished calls are saved to Drive. After a disconnect, choose **Run all** again.
 
 On your own GPU machine:
 
