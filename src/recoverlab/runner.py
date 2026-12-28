@@ -10,6 +10,7 @@ import hashlib
 import json
 import platform
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
@@ -97,7 +98,40 @@ def conditions(task, seed: int = 0) -> list[tuple[str, Fault | None]]:
     return out
 
 
-def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
+class Progress:
+    """Percentage, elapsed time and time left, on screen and in progress.log."""
+
+    def __init__(self, call, log, path, every=20):
+        self.call, self.log, self.path, self.every = call, log, path, every
+        self.t0, self.lock = time.monotonic(), threading.Lock()
+
+    def phase(self, name, total):
+        self.name, self.total, self.done, self.last = name, max(1, total), 0, 0.0
+        self.marks = [(time.monotonic(), 0)]
+        self._show(time.monotonic())
+
+    def step(self):
+        with self.lock:
+            now = time.monotonic()
+            self.done += 1
+            self.marks = [m for m in self.marks if now - m[0] < 600] or self.marks[-1:]
+            self.marks.append((now, self.done))
+            if now - self.last >= self.every or self.done == self.total:
+                self._show(now)
+
+    def _show(self, now):
+        self.last = now
+        (a, x), left = self.marks[0], ""
+        if self.done > x and now - a > 5 and self.done < self.total:
+            left = f" | about {(self.total - self.done) * (now - a) / (self.done - x) / 60:.0f} min left in this stage"
+        line = (f"[{self.name}] {self.done / self.total:4.0%} ({self.done:,} of {self.total:,}) | {(now - self.t0) / 60:.1f} min elapsed{left}"
+                f" | {len(self.call.d):,} calls, {self.call.tokens / 1e6:.2f}M tokens")
+        self.log(line)
+        with open(self.path, "a", encoding="utf-8") as f:
+            f.write(f"{dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')} {line}\n")
+
+
+def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a, flush=True)) -> Path:
     out, provider = Path(out), make_provider(cfg["provider"])
     if provider.is_mock and "mock" not in out.name.lower():
         raise RunError("A mock run must be written to a folder with 'mock' in its name")
@@ -110,7 +144,12 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
         raise RunError(f"{out} holds a run with other settings. Use a new output folder.")
     mpath.write_text(json.dumps({"fingerprint": fp, "is_mock": provider.is_mock, "complete": False}))
 
-    call, seed = Client(provider, out / "calls.jsonl", cfg["limits"]), cfg["seed"]
+    # A smoke test uses other tasks than the full run, so that nothing is tuned on the tasks that are reported.
+    seed, cap = cfg["seed"], cfg["max_failures_per_domain"]
+    if limit_tasks is not None:
+        seed, cap = seed + 1, min(cap, 4)
+    call = Client(provider, out / "calls.jsonl", cfg["limits"])
+    bar = Progress(call, log, out / "progress.log")
     n = min(limit_tasks or cfg["tasks_per_domain"], cfg["tasks_per_domain"])
     tasks = make_tasks(n, seed, cfg["domains"])
 
@@ -125,10 +164,12 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
         env = Env(task, fault)
         r = agent.run_agent(call, task, env, [], "", cfg["max_steps"], cfg["act_tokens"], subseed(seed, task.task_id, name))
         fired = bool(fault and fault.step)
+        bar.step()
         return {"run_id": f"{task.task_id}/{name}", "task_id": task.task_id, "domain": task.domain, "condition": name,
                 "fault": asdict(fault) if fired else None, "fault_fired": fired, **r}
 
     work = [(t, name, f) for t in tasks for name, f in conditions(t, seed)]
+    bar.phase("stage 1 of 2: first attempts", len(work))
     runs = pmap(base, work)
     by_task = {t.task_id: t for t in tasks}
     log(f"{len(runs)} first attempts, {sum(not r['success'] for r in runs)} failed")
@@ -147,27 +188,30 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
     # Tasks are taken in a seeded random order so that the cap does not favour any condition.
     chosen, count = [], {}
     for r in sorted(runs, key=lambda r: subseed(seed, "pick", r["run_id"])):
-        if not r["success"] and len(r["steps"]) >= 2 and count.get(r["domain"], 0) < cfg["max_failures_per_domain"]:
+        if not r["success"] and len(r["steps"]) >= 2 and count.get(r["domain"], 0) < cap:
             count[r["domain"]] = count.get(r["domain"], 0) + 1
             chosen.append(r["run_id"])
     failures = [r for r in runs if r["run_id"] in set(chosen)]
+
+    reps = lambda r, note: cfg["restart_reps"] if r == 0 and note in ("plain", "generic") else cfg["branch_reps"]
 
     def recover(b):
         task, T = by_task[b["task_id"]], len(b["steps"])
         diag = agent.diagnose(call, task, b, cfg["diagnose_tokens"], seed)
         cells = []
         for r, note in agent.branch_cells(T):
-            reps = cfg["restart_reps"] if r == 0 and note in ("plain", "generic") else cfg["branch_reps"]
-            for k in range(reps):
+            for k in range(reps(r, note)):
                 res = agent.branch(call, task, b, r, note, cfg["max_steps"], cfg["act_tokens"],
                                    subseed(seed, b["run_id"], r, note, k))
                 cells.append({"r": r, "note": note, "rep": k, **res})
+                bar.step()
         return {"run_id": b["run_id"], "task_id": b["task_id"], "domain": b["domain"], "condition": b["condition"],
                 "T": T, "fault_step": b["fault"]["step"] if b["fault"] else None,
                 "fault_kind": b["fault"]["kind"] if b["fault"] else None,
                 "answered": b["answered"], "n_errors": sum(s["obs"].startswith("ERROR") for s in b["steps"]),
                 "base_tokens": b["prompt_tokens"] + b["completion_tokens"], "diagnosis": diag, "branches": cells}
 
+    bar.phase(f"stage 2 of 2: recovery from {len(failures)} failures", sum(reps(*c) for b in failures for c in agent.branch_cells(len(b["steps"]))))
     records = pmap(recover, failures)
     for name, rows in (("runs.jsonl", runs), ("recoveries.jsonl", records)):
         (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
