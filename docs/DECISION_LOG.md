@@ -73,6 +73,12 @@ The held-out test is the official gate, and it passed. The cost of the change: t
 
 Before the full run started, Claude changed the order of the recovery work: failures are processed in the seeded random order, one per domain at a time, not task by task. Each recovery attempt is also a separate job, which keeps the GPU busy. In a test with the stand-in model, the calls and records were identical to those of the earlier code. If the free GPU session ends early, or a deadline comes first, the finished part is still a random sample. Any report on part of the failures must be called interim, state its size and say that the clock, not the results, set it.
 
+## Lost session, 28 December 2026
+
+The smoke test passed all checks (6.4 million tokens, 12 failures studied). The full run started at 15:26 and Google ended the free session about 12 minutes later, at 216 of 360 first attempts, because of its usage limits. No backup had been made, so the raw files of the 28 December validation, the smoke test and the partial run are lost. Only the scores noted at the time remain. No recovery result was seen. The validation will be repeated and its files kept.
+
+Changes: the program can use one model server per GPU, saves a halfway result on the first 15 failures per domain of the random draw, and runs in the background on Kaggle. The halfway point was fixed before any result was seen. Any report of it must be called interim.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.

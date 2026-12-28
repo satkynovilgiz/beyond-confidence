@@ -51,15 +51,27 @@ def start_vllm(cfg, out):
         dtype = "auto" if torch.cuda.is_bf16_supported(including_emulation=False) else "half"
     except Exception:
         dtype = "auto"
-    log = out / "server.log"
-    p = subprocess.Popen([str(exe), "serve", cfg["provider"]["model"], "--dtype", dtype, "--max-model-len", "6144", "--max-num-seqs", "24",
-                          "--gpu-memory-utilization", "0.92", "--seed", "20261227", "--port", "8000"],
-                         stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
-    print(f"Starting vLLM ({dtype}). The first start downloads the model, so it can take 5 to 15 minutes.", flush=True)
-    if up("http://localhost:8000/health", p, 30, log):
-        return p
-    p.kill()
-    return None
+    try:
+        n = max(1, torch.cuda.device_count())
+    except Exception:
+        n = 1
+    print(f"Starting vLLM ({dtype}) on {n} GPU(s). The first start downloads the model, so it can take 5 to 15 minutes.", flush=True)
+    procs = []
+    for g in range(n):                                   # one copy of the model per GPU; the first one fills the download cache
+        log = out / ("server.log" if g == 0 else f"server{g}.log")
+        env = {**os.environ, "CUDA_VISIBLE_DEVICES": os.environ.get("CUDA_VISIBLE_DEVICES", ",".join(map(str, range(n)))).split(",")[g]}
+        procs.append(subprocess.Popen([str(exe), "serve", cfg["provider"]["model"], "--dtype", dtype, "--max-model-len", "6144", "--max-num-seqs", "24",
+                                       "--gpu-memory-utilization", "0.92", "--seed", "20261227", "--port", str(8000 + g)],
+                                      stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True, env=env))
+        if not up(f"http://localhost:{8000 + g}/health", procs[g], 30, log):
+            procs.pop().kill()
+            break
+    if not procs:
+        return None
+    os.environ["RECOVERLAB_EXTRA_PORTS"] = ",".join(str(8000 + g) for g in range(1, len(procs)))
+    cfg["workers"] *= len(procs)
+    print(f"{len(procs)} model server(s) ready.", flush=True)
+    return procs
 
 
 def start_ollama(name, cfg, out):
@@ -135,6 +147,16 @@ def main():
             return
         full = out / cfg["name"]
         print("\nFULL RUN. Safe to interrupt: run the same command again to resume.", flush=True)
+        # Halfway report on the first failures of the random draw, so that a lost session still leaves a result in the log.
+        half = {**cfg, "max_failures_per_domain": cfg["max_failures_per_domain"] // 2}
+        first = out / f"{cfg['name']}-interim-half"
+        if not (full / "calls.jsonl").exists():
+            runner.run(half, first)
+            analyze.analyze(first)
+            print("INTERIM RESULT, half of the planned failures\n" + (first / "report.md").read_text(encoding="utf-8"), flush=True)
+            full.mkdir(parents=True, exist_ok=True)
+            shutil.copy(first / "calls.jsonl", full)
+            shutil.make_archive(str(out / f"interim-{cfg['name']}"), "zip", out, first.name)
         runner.run(cfg, full)
         M = analyze.analyze(full)
         print((full / "report.md").read_text(encoding="utf-8"))
@@ -147,8 +169,8 @@ def main():
         print(f"\nSTOPPED: {e}\nSend this output to be diagnosed.")
         raise SystemExit(1) from None
     finally:
-        if server:
-            server.terminate()
+        for p in server if isinstance(server, list) else [server] if server else []:
+            p.terminate()
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -51,6 +53,10 @@ class OpenAICompatible:
                  timeout_s: float = 600, max_retries: int = 5, min_interval_s: float = 0.0,
                  send_seed: bool = True, logprobs: bool = False, sleep=time.sleep):
         self.url = base_url.rstrip("/") + "/chat/completions"
+        # Copies of the same server, one per GPU, on other ports of this machine. They do not change what is asked.
+        extra = [p for p in os.environ.get("RECOVERLAB_EXTRA_PORTS", "").split(",") if p] if "localhost" in base_url else []
+        self.busy = {self.url: 0, **{re.sub(r":\d+/", f":{p}/", self.url, count=1): 0 for p in extra}}
+        self.lock = threading.Lock()
         self.model, self.extra = model, dict(extra_body or {})
         self.key = os.environ.get(api_key_env, "") if api_key_env else ""
         if api_key_env and not self.key:
@@ -71,6 +77,16 @@ class OpenAICompatible:
         return {**body, **self.extra}
 
     def generate(self, req: Request) -> Result:
+        with self.lock:
+            url = min(self.busy, key=self.busy.get)
+            self.busy[url] += 1
+        try:
+            return self._generate(req, url)
+        finally:
+            with self.lock:
+                self.busy[url] -= 1
+
+    def _generate(self, req: Request, url: str) -> Result:
         data = json.dumps(self.payload(req)).encode()
         headers = {"Content-Type": "application/json"}
         if self.key:
@@ -81,18 +97,18 @@ class OpenAICompatible:
                 self.sleep(wait)
             t0 = self._last = time.monotonic()
             try:
-                r = urllib.request.Request(self.url, data=data, headers=headers)
+                r = urllib.request.Request(url, data=data, headers=headers)
                 with urllib.request.urlopen(r, timeout=self.timeout) as resp:
                     return self._result(json.load(resp), time.monotonic() - t0)
             except urllib.error.HTTPError as e:
                 detail = e.read()[:300].decode("utf-8", "replace")
                 if e.code not in (408, 409, 429, 500, 502, 503, 504) or attempt == self.retries:
-                    raise ProviderError(f"HTTP {e.code} from {self.url}: {detail}") from None
+                    raise ProviderError(f"HTTP {e.code} from {url}: {detail}") from None
                 after = e.headers.get("Retry-After", "")
                 delay = float(after) if after.isdigit() else 2 ** attempt
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 if attempt == self.retries:
-                    raise ProviderError(f"Cannot reach {self.url}: {e}") from None
+                    raise ProviderError(f"Cannot reach {url}: {e}") from None
                 delay = 2 ** attempt
             self.sleep(delay)
         raise ProviderError("unreachable")

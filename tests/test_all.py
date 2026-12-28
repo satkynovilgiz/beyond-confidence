@@ -354,3 +354,33 @@ def test_http_client_sends_no_answers_and_retries():
     r = c.generate(Request("q", 5, meta={"task": MATH, "secret": "SECRET-GOLD"}))
     s.shutdown()
     assert r.text == "hi" and len(seen) == 2 and "SECRET" not in seen[1] and set(json.loads(seen[1])) == {"model", "messages", "max_tokens", "temperature", "seed"}
+
+
+def test_two_model_servers_share_the_work_and_keep_the_identity(monkeypatch):
+    import http.server, json, threading
+    hits = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            hits.append(self.server.server_port)
+            time.sleep(.03)
+            b = json.dumps({"choices": [{"message": {"content": "x"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}).encode()
+            self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+        def log_message(self, *a):
+            pass
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    s = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), H) for _ in range(2)]
+    for x in s:
+        threading.Thread(target=x.serve_forever, daemon=True).start()
+    base = f"http://localhost:{s[0].server_port}/v1"
+    alone = OpenAICompatible(base, "m").identity
+    monkeypatch.setenv("RECOVERLAB_EXTRA_PORTS", str(s[1].server_port))
+    c = OpenAICompatible(base, "m")
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda i: c.generate(Request(str(i), 5)), range(40)))
+    assert c.identity == alone and len(hits) == 40 and all(hits.count(x.server_port) >= 12 for x in s)
+    for x in s:
+        x.shutdown()
