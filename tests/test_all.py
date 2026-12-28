@@ -89,6 +89,19 @@ def test_replay_restores_the_faulty_state_and_rollback_removes_it():
             c.step({**acts[1], "route": "B"}); assert c.place != before
 
 
+def test_replay_leaves_requests_before_the_fault_untouched():
+    item, home = next(iter(PLAN.data["start"].items()))
+    free = next(r for r in envs.ROOMS if r not in PLAN.data["start"].values())
+    acts = [{"tool": "move", "item": item, "room": r, "route": "A"} for r in (free, home, free)]
+    f = Fault(3, "persistent")                 # the first and third requests are identical; only the third is faulty
+    e, places = Env(PLAN, f), []
+    for a in acts:
+        e.step(a); places.append(dict(e.place))
+    assert f.step == 3 and places[0][item] == free and places[2][item] == home
+    for r in (1, 2, 3):
+        assert replay(PLAN, f, acts[:r]).place == places[r - 1]
+
+
 def test_bad_actions_are_reported_not_raised():
     e = Env(PLAN)
     for a in (None, {}, {"tool": "move"}, {"tool": "move", "item": 3, "room": None}, {"tool": "calc", "expression": "1"},
@@ -276,6 +289,10 @@ def test_unusable_model_is_stopped_before_the_expensive_part(tmp_path, monkeypat
     with pytest.raises(runner.RunError, match="Stopped early"):
         runner.run(CFG, tmp_path / "mock-bad", log=lambda *_: None)
     assert len((tmp_path / "mock-bad/calls.jsonl").read_text().splitlines()) <= 5 * 3 * 5 * 12
+
+
+def test_records_use_the_same_line_endings_on_every_system(mock_run):
+    assert all(b"\r" not in (mock_run / f).read_bytes() for f in ("runs.jsonl", "recoveries.jsonl"))
 
 
 def test_edited_records_are_rejected(tmp_path):

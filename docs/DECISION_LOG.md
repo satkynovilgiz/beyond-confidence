@@ -40,5 +40,8 @@
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
+- Replay could apply a persistent fault to an identical request made before the fault first fired, so a recovery could start from a wrong state. Fixed in version 0.3.1, with a test, before any real run.
+- The Ollama tag `qwen3:4b` points to the separate thinking-only model, not Qwen3-4B. The fallback now names `qwen3:4b-q4_K_M`. It is a 4-bit version, so a fallback run must be reported as such.
+- Git on Windows could change line endings in the recorded runs and break their checksums. `.gitattributes` now prevents this.
 - The first draft linked CAVEAT to the wrong record. Every link in NOVELTY.md was then checked against an index.
 - The first break-even formula let a wrong diagnosis still give useful guidance. It was corrected: the accuracy needed in the example with a 20-point gain rose from 44% to 56%.

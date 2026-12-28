@@ -20,7 +20,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = {"qwen3-4b": "pilot_vllm.yaml", "phi4mini": "pilot_vllm_phi4mini.yaml"}
-OLLAMA = {"qwen3-4b": "qwen3:4b", "phi4mini": "phi4-mini"}
+# The plain tag "qwen3:4b" now points to the separate thinking-only model, so the original is named in full.
+OLLAMA = {"qwen3-4b": "qwen3:4b-q4_K_M", "phi4mini": "phi4-mini"}
 
 
 def up(url, proc, minutes, log):

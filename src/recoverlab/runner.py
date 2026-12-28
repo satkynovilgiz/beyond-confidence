@@ -170,7 +170,7 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=print) -> Path:
 
     records = pmap(recover, failures)
     for name, rows in (("runs.jsonl", runs), ("recoveries.jsonl", records)):
-        (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     man = {"name": cfg["name"], "is_mock": provider.is_mock, "complete": True, "fingerprint": fp, "provider": provider.identity,
            "served_models": sorted({r["model"] for r in call.d.values()}), "settings": settings,
            "reportable": not provider.is_mock and limit_tasks is None, "n_runs": len(runs), "n_failures_studied": len(records),

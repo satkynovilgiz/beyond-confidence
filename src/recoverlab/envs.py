@@ -212,7 +212,9 @@ class Env:
                 return True
             return False
         # A transient fault is part of the past only. It never fires again after a rollback.
-        bad = key == f.key and (f.kind == "persistent" or (self.replaying and self.i == f.step))
+        # While replaying, a persistent fault must not touch the same request made before it first fired.
+        active = self.i == f.step or (f.kind == "persistent" and self.i > f.step) if self.replaying else f.kind == "persistent"
+        bad = key == f.key and active
         self.hits += bad and not self.replaying
         return bad
 
