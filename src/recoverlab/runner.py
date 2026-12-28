@@ -251,7 +251,11 @@ def run(cfg: dict, out, limit_tasks: int | None = None, log=lambda *a: print(*a,
                 "base_tokens": b["prompt_tokens"] + b["completion_tokens"], "diagnosis": diag, "branches": cells}
 
     bar.phase(f"stage 2 of 2: recovery from {len(failures)} failures", sum(reps(*c) for b in failures for c in agent.branch_cells(len(b["steps"]))))
-    records = pmap(recover, failures)
+    # Work goes in the drawn order, one failure per domain at a time, so that an interrupted run is a fair sample. Records keep the order of the runs.
+    dom = {r["run_id"]: r["domain"] for r in runs}
+    rank = {x: [y for y in chosen if dom[y] == dom[x]].index(x) for x in chosen}
+    done = {b["run_id"]: rec for b, rec in (lambda q: zip(q, pmap(recover, q)))(sorted(failures, key=lambda r: (rank[r["run_id"]], r["domain"])))}
+    records = [done[r["run_id"]] for r in failures]
     for name, rows in (("runs.jsonl", runs), ("recoveries.jsonl", records)):
         (out / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     man = {"name": cfg["name"], "is_mock": provider.is_mock, "complete": True, "fingerprint": fp, "provider": provider.identity,
