@@ -41,7 +41,7 @@ The expected-value rule uses the exact posterior for the pattern. A real policy 
 Arithmetic & Profit of a workshop after materials and rent & \texttt{calc} & Exact number\\
 Science lookup & Energy to heat a block of a fictional material to its melting point & \texttt{lookup}, \texttt{calc} & Exact number\\
 Planning & Rearrange five items in six rooms, one item to a room, in the right order & \texttt{move}, \texttt{inspect} & Final state\\\bottomrule\end{tabularx}\end{table}
-Numbers and materials are generated, so the exact tasks cannot be in training data, although the problem types are common. Every reference solution needs at least four tool calls. Each action starts with a short thought. The calculator takes two numbers and one operator per call, so an agent cannot collapse a task into one step.
+Numbers and materials are generated, so the exact tasks cannot be in training data, although the problem types are common. Every task states its procedure in words, without the intermediate numbers. Every reference solution needs at least four tool calls. Each action starts with a short thought. The calculator takes two numbers and one operator per call, so an agent cannot collapse a task into one step.
 
 \section{Faults}
 \begin{itemize}
@@ -63,7 +63,7 @@ The exact text is in \texttt{src/recoverlab/agent.py}. The main messages are:
 \section{Settings}
 \begin{table}[h]\centering\small\caption{Pilot settings.}
 \begin{tabular}{ll}\toprule Setting & Value\\\midrule
-Tasks per domain & 24\\Runs per task & 5 (1 clean, 4 with a fault)\\Steps per attempt & at most 12\\Tokens per action, per diagnosis & 220, 256\\
+Tasks per domain & 24\\Runs per task & 5 (1 clean, 4 with a fault)\\Steps per attempt & at most 12\\Tokens per action, per diagnosis & 220, 256; an optional plan may use 400\\
 Failures studied per domain & at most 30, in a seeded random order\\Repeats per branch & 2 (6 for restarts)\\Temperature & 0.7 for actions, 0 for diagnosis\\
 Seed & 20261228\\Hard limits & 90{,}000 calls, 70 million tokens\\\bottomrule\end{tabular}\end{table}
 Cost is prompt plus completion tokens. Results are also computed with prompt tokens weighted by 0 and by 0.1, because servers can cache repeated prompts.

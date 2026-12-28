@@ -56,9 +56,20 @@ With both changes in place, on 48 fault-free development tasks (not used in the 
 | Qwen3-4B, no reasoning mode | 18 of 48 | 6 of 16 | 2 of 16 | 10 of 16 |
 | Qwen3-8B, 4-bit, no reasoning mode | 17 of 48 | 10 of 16 | 2 of 16 | 5 of 16 |
 
-Neither meets the rule of 80%. A written plan, the reasoning mode and Qwen3-14B are being tested next.
+Neither meets the rule of 80%. On 28 December, Qwen3-4B with a written plan solved 31 of 48 on the same development tasks (maths 15, science 8, planning 8). Its reasoning mode was too slow on a T4 for the full study. Version 0.4.1 therefore adds an optional plan step and a hosted open-weight model, which must pass the same rule.
 
 A model must solve at least 80% of fault-free tasks before the study (set by Ilgiz Satkynov), and at least 60% in each domain (added by Claude, open to change). The full run uses a new seed. The final practice test, the smoke test and the full run all use different tasks.
+
+## Task wording and choice of model, 28 December 2026
+
+Qwen3-14B (4-bit) solved 26 of 48 development tasks acting directly and 23 of 48 with a plan. Its transcripts showed skipped operations, such as the last multiplication in a heating problem. Claude changed the wording so that every task states its procedure in words (version 0.5.0). Numbers, tools, faults and checks did not change.
+
+| Qwen3-14B, 4-bit, new wording | Solved | Maths | Science | Planning |
+| --- | --- | --- | --- | --- |
+| Development tasks (seed 999) | 46 of 48 | 16 of 16 | 15 of 16 | 15 of 16 |
+| Held-out practice tasks (seed 20261230), run once | 45 of 48 | 15 of 16 | 15 of 16 | 15 of 16 |
+
+The held-out test is the official gate, and it passed. The cost of the change: the tasks are easier than ordinary ones, so the study says less about agents that must work out the procedure themselves. The change was made before any recovery data were collected with this model.
 
 ## Problems found and fixed
 
