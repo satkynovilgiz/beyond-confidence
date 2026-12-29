@@ -101,6 +101,10 @@ Claude read 20 failed runs (7 arithmetic, 7 science, 6 planning, drawn at random
 
 90 failures, 36,799 calls, 34.2 million tokens, version 0.6.0. Primary comparison: -10.4 points [-18.5, -2.3] for trusting the model's own diagnosis. Diagnosis accuracy 3.6%. Break-even accuracy 57% [33, 89]. A perfect locator gains 17.4 points [3.7, 31.6]. Attempts without a note agree with the first run. Scoring check: 20 failed runs read by Claude and a separate rescoring of 360 first attempts and 2,682 recovery attempts, with no disagreement. Of 45 failed attempts with a correct pointer (arithmetic and science), 30 reused the wrong result quoted in the note.
 
+## Repository redesign, 29 December 2026
+
+The author asked for a visual README with diagrams, measured charts, final PDFs and reproducible experiments. Claude wrote it, drew the banner and diagrams, and added `scripts/reproduce.py`, which recomputed every published number without a difference. No logo is used, because permission has not been confirmed.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.

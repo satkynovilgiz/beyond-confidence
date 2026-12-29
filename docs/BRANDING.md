@@ -1,11 +1,13 @@
 # Visual identity
 
+The recurring picture is a trajectory strip: linked steps, coloured by what happened to them.
+
 | Role | Colour |
 | --- | --- |
-| Main text and headers | Navy `#12305B` |
-| Diagnosis and main series | Teal `#0B7F86` |
+| Main text and headers | Navy `#14305E` |
+| Diagnosis and main series | Teal `#1B8A7A` |
 | Candidate policy | Green `#3A9A5B` |
-| Faults and warnings | Rust `#C2502E` |
+| Faults and warnings | Orange `#D9782D` |
 | Secondary text | Grey `#5F6B7A` |
 
 Type: Inter for figures, posters and the banner; Latin Modern in the paper.
