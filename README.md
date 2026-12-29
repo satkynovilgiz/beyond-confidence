@@ -9,7 +9,7 @@
 <a href="#citation"><b>Cite</b></a>
 </p>
 
-> **Status, 28 December 2026: first results, main question still open.** The first full run is complete: 90 failed runs of Qwen3-14B. A note that points the agent to the faulty step was itself faulty, so the planned comparison between diagnosis and restart **cannot be judged yet**. A run with the corrected note is planned. The [decision log](docs/DECISION_LOG.md) records every change. The posters show an earlier design and will be replaced.
+> **Status, 29 December 2026: the full experiment is complete.** With Qwen3-14B, restarting beats trusting the model's own diagnosis. The experiment was run twice, because a note given to the agent was faulty in the first run. The paper reports both runs, and the [decision log](docs/DECISION_LOG.md) records every change. The posters show an earlier design and will be replaced.
 
 ## When an agent fails, should it diagnose or just restart?
 
@@ -49,20 +49,20 @@ Each failed run is resumed from every step. All policies are then compared on th
 
 ## Experimental results
 
-Measured on 86 failed runs with an injected fault, with 95% intervals from resampling tasks. Details are in the [paper](paper/research_paper.pdf), Section 7, and in [`results/first_run/`](results/first_run/).
+**Restart, unless the diagnosis is accurate.** Measured on 90 failed runs of Qwen3-14B, with 95% intervals from resampling tasks. Details are in the [paper](paper/research_paper.pdf), Section 7, and in [`results/second_run/`](results/second_run/).
 
-![Recovery success by resume point, and what the model blames](figures/fig6_results.png)
+![Value of a diagnosis by accuracy, recovery success by note, and what the model blames](figures/fig7_main_result.png)
 
 | Finding | Result |
 | --- | ---: |
-| Success without a fault, and with one silent wrong tool result | 96% and 6% |
-| Recovery when resuming before a one-time fault, no note | 97% [93, 99] |
-| Recovery at any resume point after a repeating fault, no note | 0.5% or less |
-| The model names the faulty step (chance: 13%) | 2.3% [0, 6] |
-| Cases where it says every step was right | 71% |
-| Success of a plain restart, the best simple policy | 48% [39, 57] |
+| Trusting the model's own diagnosis, against warned restarts of equal cost | −10.4 points [−18.5, −2.3] |
+| The model names the faulty step (chance: 14%) | 3.6% [0, 8] |
+| Accuracy at which a diagnosis breaks even with a restart | 57% [33, 89] |
+| Gain of a perfect diagnosis over a restart, price included | +17.4 points [+3.7, +31.6] |
+| One-time fault: success with no note, and with a pointer to the step | 98% and 60% |
+| Repeating fault: success with no note, and with a pointer to the step | 0% and 66% |
 
-These come from one model on short synthetic tasks. They do not show whether a diagnosis is worth its price.
+The candidate policy, which buys a diagnosis only when it seems worth it, was 8.8 points worse than a plain restart. These results come from one model on short synthetic tasks.
 
 ## Reproduce
 
@@ -91,7 +91,7 @@ poster/build.sh
 | [`paper/`](paper/) | Paper and supplement in PDF and LaTeX, bibliography |
 | [`poster/`](poster/) | A0 landscape and LinkedIn posters, with editable sources |
 | [`figures/`](figures/) | Diagrams and charts in PDF, SVG and PNG, with their code |
-| [`results/`](results/) | Decision-model tables and the first full run |
+| [`results/`](results/) | Decision-model tables and both full runs |
 | [`docs/`](docs/) | [Protocol](docs/PROTOCOL.md), [novelty analysis](docs/NOVELTY.md), [pilot guide](docs/PILOT_GUIDE.md), [decision log](docs/DECISION_LOG.md), [branding](docs/BRANDING.md) |
 | `src/`, `tests/`, `configs/` | Experiment software |
 

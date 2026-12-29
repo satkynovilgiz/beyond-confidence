@@ -99,7 +99,7 @@ Claude read 20 failed runs (7 arithmetic, 7 science, 6 planning, drawn at random
 
 ## Corrected run finished, 29 December 2026
 
-90 failures, 36,799 calls, 34.2 million tokens, version 0.6.0. Primary comparison: -10.4 points [-18.5, -2.3] for trusting the model's own diagnosis. Diagnosis accuracy 3.6%. Break-even accuracy 57% [33, 89]. A perfect locator gains 17.4 points [3.7, 31.6]. Attempts without a note agree with the first run. The scoring check of this run is still to be done from its raw files.
+90 failures, 36,799 calls, 34.2 million tokens, version 0.6.0. Primary comparison: -10.4 points [-18.5, -2.3] for trusting the model's own diagnosis. Diagnosis accuracy 3.6%. Break-even accuracy 57% [33, 89]. A perfect locator gains 17.4 points [3.7, 31.6]. Attempts without a note agree with the first run. Scoring check: 20 failed runs read by Claude and a separate rescoring of 360 first attempts and 2,682 recovery attempts, with no disagreement. Of 45 failed attempts with a correct pointer (arithmetic and science), 30 reused the wrong result quoted in the note.
 
 ## Problems found and fixed
 

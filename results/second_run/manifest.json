@@ -1,0 +1,50 @@
+{
+  "name": "pilot-qwen3-14b-vllm",
+  "is_mock": false,
+  "complete": true,
+  "fingerprint": "793311ba089be8c5ec7c471d22de983c466398567bd346a91c914e9a5f464671",
+  "provider": {
+    "type": "openai_compatible",
+    "base_url": "http://localhost:8000/v1",
+    "model": "Qwen/Qwen3-14B-AWQ",
+    "extra_body": {
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    },
+    "send_seed": true,
+    "logprobs": false
+  },
+  "served_models": [
+    "Qwen/Qwen3-14B-AWQ"
+  ],
+  "settings": {
+    "tasks_per_domain": 24,
+    "domains": [
+      "math",
+      "science",
+      "planning"
+    ],
+    "seed": 20261228,
+    "max_steps": 12,
+    "act_tokens": 220,
+    "plan_tokens": 0,
+    "diagnose_tokens": 256,
+    "branch_reps": 2,
+    "restart_reps": 6,
+    "max_failures_per_domain": 30,
+    "limit_tasks": null
+  },
+  "reportable": true,
+  "n_runs": 360,
+  "n_failures_studied": 90,
+  "n_failures_total": 272,
+  "n_failures_too_short": 0,
+  "calls": 36799,
+  "tokens": 34226209,
+  "runs_sha256": "48e99e3126286756644553c4fd35327435553d99382c7ad6cb386c1627b92503",
+  "recoveries_sha256": "fcb38a041cfbae764635b090f9b1ca64c0b01a04f1b34122f22cda8aca633a29",
+  "recoverlab": "0.6.0",
+  "python": "3.12.3",
+  "finished_utc": "2026-12-29T10:43:09+00:00"
+}
