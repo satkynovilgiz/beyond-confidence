@@ -89,6 +89,10 @@ The interim paper reports the number and does not interpret it. The fix places e
 
 90 failures, 46,238 calls, 45.6 million tokens on Kaggle (2 x T4). Primary comparison: -26.2 points [-35.4, -17.0], not interpreted because of the repeated notes. The paper reports first attempts, attempts without a pointer, simple policies and diagnosis accuracy. Still open: the hand check of 20 failed runs, reading the diagnoses, and the run with corrected notes.
 
+## Corrected run approved, 28 December 2026
+
+At 21:58 Ilgiz Satkynov approved a second full run with the corrected notes (version 0.6.0). Tasks, faults, model, seeds, hypotheses, primary comparison and analysis are unchanged. Only the placement of the notes differs. Both runs will be reported.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
