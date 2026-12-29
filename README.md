@@ -9,7 +9,7 @@
 <a href="#citation"><b>Cite</b></a>
 </p>
 
-> **Status, 28 December 2026: a model has passed validation.** The decision model and the experiment software are complete. Before the full experiment, a model must solve at least 80% of tasks that contain no fault. Qwen3-14B (4-bit) solved 45 of 48 held-out tasks (94%), with task wording that states the procedure. The full experiment has **not been run**, and this repository contains no experimental results. The [decision log](docs/DECISION_LOG.md) records every change. The posters show an earlier design and will be replaced.
+> **Status, 28 December 2026: first results, main question still open.** The first full run is complete: 90 failed runs of Qwen3-14B. A note that points the agent to the faulty step was itself faulty, so the planned comparison between diagnosis and restart **cannot be judged yet**. A run with the corrected note is planned. The [decision log](docs/DECISION_LOG.md) records every change. The posters show an earlier design and will be replaced.
 
 ## When an agent fails, should it diagnose or just restart?
 
@@ -49,7 +49,20 @@ Each failed run is resumed from every step. All policies are then compared on th
 
 ## Experimental results
 
-**None yet.** When the pilot is complete, its tables and figures will be generated from the recorded run and placed in [`results/`](results/). Mock and partial runs are refused by the reporting scripts.
+Measured on 86 failed runs with an injected fault, with 95% intervals from resampling tasks. Details are in the [paper](paper/research_paper.pdf), Section 7, and in [`results/first_run/`](results/first_run/).
+
+![Recovery success by resume point, and what the model blames](figures/fig6_results.png)
+
+| Finding | Result |
+| --- | ---: |
+| Success without a fault, and with one silent wrong tool result | 96% and 6% |
+| Recovery when resuming before a one-time fault, no note | 97% [93, 99] |
+| Recovery at any resume point after a repeating fault, no note | 0.5% or less |
+| The model names the faulty step (chance: 13%) | 2.3% [0, 6] |
+| Cases where it says every step was right | 71% |
+| Success of a plain restart, the best simple policy | 48% [39, 57] |
+
+These come from one model on short synthetic tasks. They do not show whether a diagnosis is worth its price.
 
 ## Reproduce
 
@@ -78,7 +91,7 @@ poster/build.sh
 | [`paper/`](paper/) | Paper and supplement in PDF and LaTeX, bibliography |
 | [`poster/`](poster/) | A0 landscape and LinkedIn posters, with editable sources |
 | [`figures/`](figures/) | Diagrams and charts in PDF, SVG and PNG, with their code |
-| [`results/`](results/) | Decision-model tables; experimental results when available |
+| [`results/`](results/) | Decision-model tables and the first full run |
 | [`docs/`](docs/) | [Protocol](docs/PROTOCOL.md), [novelty analysis](docs/NOVELTY.md), [pilot guide](docs/PILOT_GUIDE.md), [decision log](docs/DECISION_LOG.md), [branding](docs/BRANDING.md) |
 | `src/`, `tests/`, `configs/` | Experiment software |
 
