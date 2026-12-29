@@ -84,13 +84,17 @@ def show_plan(plan: str) -> str:
     return f"Plan made before starting:\n{plan}\n" if plan else ""
 
 
-def render(task: Task, steps: list[dict], note: str = "", plan: str = "") -> str:
+def render(task: Task, steps: list[dict], note: str = "", plan: str = "", at: int | None = None) -> str:
+    """The note stands once, after step `at`, where the run was resumed. Later steps come below it."""
+    at = len(steps) if at is None else at
     s = RULES.format(tools=TOOL_DOC[task.domain], finish=FINISH[task.domain], question=task.question)
     if plan:
         s += "\n" + show_plan(plan).rstrip()
     for i, x in enumerate(steps, 1):
+        if note and i == at + 1:
+            s += "\n\n" + note.rstrip()
         s += f"\nStep {i}: {x['shown']}\nResult {i}: {x['obs']}"
-    return s + "\n\n" + note + f"Step {len(steps) + 1}:"
+    return s + "\n\n" + (note if at == len(steps) else "") + f"Step {len(steps) + 1}:"
 
 
 def run_agent(call, task: Task, env: Env, prefix: list[dict], note: str, max_steps: int, max_tokens: int, seed: int,
@@ -105,7 +109,7 @@ def run_agent(call, task: Task, env: Env, prefix: list[dict], note: str, max_ste
         plan = visible(r["text"])
         out.update(calls=1, prompt_tokens=r["prompt_tokens"], completion_tokens=r["completion_tokens"])
     while len(steps) < max_steps:
-        r = call(Request(render(task, steps, note, plan), max_tokens, 0.7, seed,
+        r = call(Request(render(task, steps, note, plan, len(prefix)), max_tokens, 0.7, seed,
                          {"stage": "act", "task": task, "steps": steps, "note": note, "env": env, **(meta or {})}))
         out["calls"] += 1
         out["prompt_tokens"] += r["prompt_tokens"]

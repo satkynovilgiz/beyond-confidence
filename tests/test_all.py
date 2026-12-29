@@ -384,3 +384,13 @@ def test_two_model_servers_share_the_work_and_keep_the_identity(monkeypatch):
     assert c.identity == alone and len(hits) == 40 and all(hits.count(x.server_port) >= 12 for x in s)
     for x in s:
         x.shutdown()
+
+
+def test_a_note_stands_once_at_the_resume_point():
+    t = envs.make_task("math", 0, 1)
+    step = lambda k: {"shown": f"S{k}", "obs": f"R{k}"}
+    first = agent.render(t, [step(1)], "NOTE\n", at=1)
+    assert first == agent.render(t, [step(1)], "NOTE\n") and first.endswith("NOTE\nStep 2:")
+    later = agent.render(t, [step(1), step(2), step(3)], "NOTE\n", at=1)
+    assert later.count("NOTE") == 1 and later.index("R1") < later.index("NOTE") < later.index("S2") and later.endswith("R3\n\nStep 4:")
+    assert agent.render(t, [step(1), step(2)], "", at=1) == agent.render(t, [step(1), step(2)])

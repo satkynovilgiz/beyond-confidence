@@ -79,6 +79,12 @@ The smoke test passed all checks (6.4 million tokens, 12 failures studied). The 
 
 Changes: the program can use one model server per GPU, saves a halfway result on the first 15 failures per domain of the random draw, and runs in the background on Kaggle. The halfway point was fixed before any result was seen. Any report of it must be called interim.
 
+## Halfway result and a fault in the notes, 28 December 2026
+
+The halfway report (45 failures) printed at about 19:15. The primary comparison was -27.2 points [-42.3, -13.0] against trusting the diagnosis. Claude judged one figure implausible: resuming just before a transient fault succeeded in 99% of attempts without a note and 4.5% with a correct pointer. The cause was found in the code. Notes were placed at the end of every later prompt, so the pointer kept saying that "the step taken at this point" was the cause after the step had been redone. 194 of 642 pointed attempts ran out of steps.
+
+The interim paper reports the number and does not interpret it. The fix places each note once, at the resume point. **This change was made after seeing the halfway results.** Any paper that uses the corrected run must say so and also report the first run. The general warning had the same placement and changes too. Attempts without a note are not affected.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
