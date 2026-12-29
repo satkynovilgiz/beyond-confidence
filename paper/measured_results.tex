@@ -1,8 +1,8 @@
-We studied 90 of the 274 failed runs, 30 per domain, chosen by a random draw. The run used 46{,}238 model calls and 45.6 million tokens. Brackets are 95\% intervals from resampling tasks. One of the notes given to the agent was faulty. We explain this at the end of the section and do not interpret the comparisons it affects, including the planned primary one.
+We studied 90 of the 274 failed runs, 30 per domain, chosen by a random draw. The run used 46{,}238 model calls and 45.6 million tokens. Brackets are 95\% intervals from resampling tasks. We read 20 of the failed runs by hand and found no scoring error. A separate check of the 360 first attempts, and of the 2{,}724 recovery attempts with numeric answers, agreed with every recorded score. One of the notes given to the agent was faulty. We explain this at the end of the section and do not interpret the comparisons it affects, including the planned primary one.
 
 \paragraph{First attempts.} Without a fault, Qwen3-14B solved 69 of 72 tasks (96\%). With one silent wrong result it solved 17 of 288 (6\%): 2 of 96 in arithmetic, none of 96 in science lookup and 15 of 96 in planning. In arithmetic and science lookup the agent still gave an answer in at least 99\% of the faulted runs. It rarely noticed that a tool result was wrong.
 
-\paragraph{Where to resume, without any note.} Table~\ref{tab:resume} gives the central finding. After a transient fault, returning to any point before the fault almost always worked, and keeping the fault rarely did. After a persistent fault, no resume point worked without a note, because the agent repeated the same request and received the same wrong result.
+\paragraph{Where to resume, without any note.} Table~\ref{tab:resume} and Figure~\ref{fig:results} give the central finding. After a transient fault, returning to any point before the fault almost always worked, and keeping the fault rarely did. After a persistent fault, no resume point worked without a note, because the agent repeated the same request and received the same wrong result.
 
 \begin{table}[ht]\centering\small\caption{Measured success (\%) by resume point, over 86 failed runs with an injected fault. The three rows of each fault are separate groups. Each cell is an average over resume points; the last column counts them.}\label{tab:resume}
 \begin{tabular}{llrrr}\toprule Fault & Resume point & No note & General warning & Points\\\midrule
@@ -13,6 +13,9 @@ Persistent & earlier & 0.3 [0.0, 1.1] & 25.4 [17.6, 33.5] & 97\\
  & just before the fault & 0.0 [0.0, 0.0] & 29.5 [18.3, 40.9] & 44\\
  & after the fault & 0.5 [0.0, 1.3] & 40.1 [28.3, 51.8] & 182\\\bottomrule
 \end{tabular}\end{table}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig6_results.png}
+\caption{Measured results on 86 failed runs with an injected fault. \textbf{a, b}~Success of recovery by resume point, with 95\% intervals, after a one-time (transient) and a repeating (persistent) fault. \textbf{c}~What the model named as the first thing that went wrong. Attempts with the faulty pointer note are left out.}\label{fig:results}\end{figure}
 
 \paragraph{A general warning cuts both ways.} The warning says that tools can be wrong and that important results should be checked on the backup route. It raised success after persistent faults, but lowered it after transient ones, where simply repeating the work was enough.
 
@@ -26,7 +29,7 @@ Keep everything, reconsider & 16.7 [11.2, 22.7] & 12{,}766 & $-47.4$ [$-57.9$, $
 Redo last step & 10.6 [5.2, 16.5] & 5{,}385 & $-38.7$ [$-48.4$, $-29.1$]\\\bottomrule
 \end{tabular}\end{table}
 
-\paragraph{Finding the faulty step.} Asked to name the first wrong step, the model's most likely choice was right in 2.3\% of 86 injected faults [0.0, 5.9]. Chance is 13.3\%. A diagnosis cost 799 tokens on average, 18\% of a restart. A result below chance suggests a systematic error, for example blaming a later step. We have not yet read the individual diagnoses, so we do not explain it here.
+\paragraph{Finding the faulty step.} Asked to name the first wrong step, the model's most likely choice was right in 2.3\% of 86 injected faults [0.0, 5.9]. Chance is 13.3\%. A diagnosis cost 799 tokens on average, 18\% of a restart. The mistakes were not random. In 61 of the 86 cases (71\%) the model said that every step was right and only the final answer was wrong. In 19 cases it blamed a step after the fault, in 4 a step before it, and in 2 the right one. In one run the calculator returned 90 for $8\times14$ and the agent carried the number to its answer. An agent that trusts its tools while working seems to trust them again when it looks for the mistake.
 
 \paragraph{A fault in our pointer note.} The planned primary comparison, trusting the diagnosis minus warned restarts at equal cost, came out at $-26.2$ points [$-35.4$, $-17.0$]. \textbf{We do not interpret this number.} The pointer was meant to appear once, at the suspected step. In our software it was repeated before every later step, still saying that ``the step taken at this point'' was the cause, even after the agent had redone it. Of 1{,}292 attempts with a pointer, 387 ran out of steps, against 17 of 1{,}652 with no note. The note itself may therefore have caused much of the loss. The same applies to every result that uses the pointer: the primary comparison, the value of naming the step (H2), the accuracy needed to break even (H1), and the policies that learn from pointed attempts (H4). These need a new run with a corrected note.
 

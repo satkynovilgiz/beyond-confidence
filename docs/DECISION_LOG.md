@@ -93,6 +93,10 @@ The interim paper reports the number and does not interpret it. The fix places e
 
 At 21:58 Ilgiz Satkynov approved a second full run with the corrected notes (version 0.6.0). Tasks, faults, model, seeds, hypotheses, primary comparison and analysis are unchanged. Only the placement of the notes differs. Both runs will be reported.
 
+## Checks of the first full run, 28 December 2026
+
+Claude read 20 failed runs (7 arithmetic, 7 science, 6 planning, drawn at random) and found no scoring error. A separate rescoring agreed with all 360 first attempts and 2,724 recovery attempts with numeric answers. The low diagnosis accuracy is explained: in 61 of 86 cases the model said that only the final answer was wrong.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
