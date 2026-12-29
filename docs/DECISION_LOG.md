@@ -97,6 +97,10 @@ At 21:58 Ilgiz Satkynov approved a second full run with the corrected notes (ver
 
 Claude read 20 failed runs (7 arithmetic, 7 science, 6 planning, drawn at random) and found no scoring error. A separate rescoring agreed with all 360 first attempts and 2,724 recovery attempts with numeric answers. The low diagnosis accuracy is explained: in 61 of 86 cases the model said that only the final answer was wrong.
 
+## Corrected run finished, 29 December 2026
+
+90 failures, 36,799 calls, 34.2 million tokens, version 0.6.0. Primary comparison: -10.4 points [-18.5, -2.3] for trusting the model's own diagnosis. Diagnosis accuracy 3.6%. Break-even accuracy 57% [33, 89]. A perfect locator gains 17.4 points [3.7, 31.6]. Attempts without a note agree with the first run. The scoring check of this run is still to be done from its raw files.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
