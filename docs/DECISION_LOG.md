@@ -85,6 +85,10 @@ The halfway report (45 failures) printed at about 19:15. The primary comparison 
 
 The interim paper reports the number and does not interpret it. The fix places each note once, at the resume point. **This change was made after seeing the halfway results.** Any paper that uses the corrected run must say so and also report the first run. The general warning had the same placement and changes too. Attempts without a note are not affected.
 
+## First full run finished, 28 December 2026
+
+90 failures, 46,238 calls, 45.6 million tokens on Kaggle (2 x T4). Primary comparison: -26.2 points [-35.4, -17.0], not interpreted because of the repeated notes. The paper reports first attempts, attempts without a pointer, simple policies and diagnosis accuracy. Still open: the hand check of 20 failed runs, reading the diagnoses, and the run with corrected notes.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
