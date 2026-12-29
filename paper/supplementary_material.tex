@@ -5,7 +5,7 @@
 \renewcommand{\thesection}{S\arabic{section}}\renewcommand{\thetable}{S\arabic{table}}\renewcommand{\thefigure}{S\arabic{figure}}
 \begin{document}
 \makehead{{\noindent\sffamily\Large\color{navy} Supplementary material\par}\vspace{2mm}}
-\IfFileExists{generated/results.tex}{}{\banner{\textbf{Working version.} The experiment has not been run. This document gives proofs and the full protocol.}\vspace{3mm}}
+This document gives the proofs and the full protocol. The measured results are in Section~7 of the paper. The experiment was run twice with Qwen3-14B (4-bit) on two Tesla T4 GPUs. The two runs differ only in where the notes stand in the prompt; the paper explains why.
 
 \section{Proofs}
 Notation follows the paper. $K$ is the faulty step and $G$ the named step. Resuming after step $r$ costs $\lambda c(T-r)$. The probabilities satisfy $\sk<\sr\le\sg$.
