@@ -1,11 +1,12 @@
 <p align="center"><img src="assets/banner.png" alt="Beyond Confidence: Adaptive Verification and Error Recovery in Autonomous LLM Agents. Ilgiz Satkynov, Cohere Labs Community" width="100%"></p>
 
 <p align="center">
-<a href="paper/research_paper.pdf"><img src="https://img.shields.io/badge/Paper-PDF-14305E?style=for-the-badge" alt="Paper, PDF"></a>
-<a href="paper/supplementary_material.pdf"><img src="https://img.shields.io/badge/Supplement-PDF-14305E?style=for-the-badge" alt="Supplement, PDF"></a>
-<a href="results/second_run/"><img src="https://img.shields.io/badge/Data-recorded%20runs-1B8A7A?style=for-the-badge" alt="Data: recorded runs"></a>
-<a href="#reproduce"><img src="https://img.shields.io/badge/Reproduce-no%20GPU-1B8A7A?style=for-the-badge" alt="Reproduce without a GPU"></a>
-<a href="#citation"><img src="https://img.shields.io/badge/Cite-BibTeX-B85C14?style=for-the-badge" alt="Cite, BibTeX"></a>
+<a href="paper/research_paper.pdf"><b>Paper</b></a> &nbsp;·&nbsp;
+<a href="paper/supplementary_material.pdf"><b>Supplement</b></a> &nbsp;·&nbsp;
+<a href="poster/poster_A0_landscape.pdf"><b>Poster</b></a> &nbsp;·&nbsp;
+<a href="results/second_run/"><b>Data</b></a> &nbsp;·&nbsp;
+<a href="#reproduce"><b>Reproduce</b></a> &nbsp;·&nbsp;
+<a href="#citation"><b>Cite</b></a>
 </p>
 
 <h3 align="center">After an agent fails, when is it worth paying to find the faulty step, instead of simply starting again?</h3>
@@ -26,17 +27,17 @@ An agent that fails partway through a task can restart. Or it can first spend to
 > [!NOTE]
 > This is a preprint and has not been peer reviewed. The results come from one model on 72 short synthetic tasks with injected faults.
 
-[Results](#results) · [Method](#method) · [Architecture](#architecture) · [Reproduce](#reproduce) · [Repository](#repository) · [Limitations](#limitations) · [Citation](#citation)
+[Results](#results) · [Poster](#poster) · [Method](#method) · [Architecture](#architecture) · [Reproduce](#reproduce) · [Repository](#repository) · [Limitations](#limitations) · [Citation](#citation)
 
 ## Results
 
 ### The value of a diagnosis depends on its accuracy, and on the kind of fault
 
-![Three charts. Left: the value of a diagnosis rises with its accuracy and crosses a restart at 57%; the model's own diagnosis sits at 3.6%. Middle: recovery success by fault and note. Right: the step the model blames.](figures/fig7_main_result.png)
+![Left: the gain of a diagnosis rises with its accuracy and equals a restart at 57%; this model was right 3.6% of the time. Right: recovery success for one-time and repeating faults, by the help given.](figures/readme_results.png)
 
-- **a. Accuracy.** A diagnosis that is always wrong loses 23 points against a restart. One that is always right gains 17.
-- **b. Fault.** After a one-time fault, repeating the step without any note works in 98% of attempts, and a pointer to the step lowers that to 60%. After a repeating fault, no note never works, and a pointer raises success to 66%.
-- **c. Blame.** In 61 of 84 cases the model said that every step was right and only the final answer was wrong.
+- **Accuracy.** A diagnosis that is always wrong loses 23 points against a restart. One that is always right gains 17.
+- **Fault.** After a one-time fault, repeating the step without any note works in 98% of attempts, and a pointer to the step lowers that to 60%. After a repeating fault, no note never works, and a pointer raises success to 66%.
+- **Blame.** In 61 of 84 cases the model said that every step was right and only the final answer was wrong.
 
 ### No usable policy clearly beat a restart
 
@@ -62,6 +63,12 @@ Only the primary comparison (−10.4 points) was planned as a test. The rest is 
 
 In the first full run, our software repeated each note at every later step instead of once. That made the pointer misleading. We corrected this after seeing the results, changed nothing else, and ran the study again. The paper reports the second run and describes the first. The primary comparison was −26.2 points in the first run and −10.4 in the second. Both runs are in [`results/`](results/), and the [decision log](docs/DECISION_LOG.md) records the change.
 </details>
+
+## Poster
+
+<a href="poster/poster_A0_landscape.pdf"><img src="poster/poster_web.webp" alt="A0 poster: Knowing where an AI agent failed is not always worth the cost of finding out" width="100%"></a>
+
+Print the [A0 PDF](poster/poster_A0_landscape.pdf), share the [LinkedIn version](poster/poster_linkedin.png), or [edit the source](poster/).
 
 ## Method
 
@@ -123,6 +130,7 @@ results/      both full runs: data, metrics and reports
 src/          recoverlab, the experiment software
 scripts/      reproduce.py, run_pilot.py
 notebooks/    Kaggle notebook of the reported run
+poster/       A0 and LinkedIn posters, with their source
 figures/      charts and their code
 assets/       diagrams on this page and their code
 docs/         protocol, decision log, novelty analysis, run guide
