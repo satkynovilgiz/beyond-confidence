@@ -1,4 +1,4 @@
-"""Write the paper's results section from a finished run.
+"""Draft a results section from a finished run, in paper/generated/. The final paper is not changed.
 
     python paper/make_results.py runs/pilot-qwen3-4b
 
@@ -84,14 +84,14 @@ def main():
         return
     if not M["run"]["reportable"]:
         raise SystemExit("This run is a mock or a partial test. It must not enter the paper.")
-    subprocess.run([sys.executable, str(ROOT / "figures/result_figures.py"), x.run, str(ROOT / "results/figures")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "figures/result_figures.py"), x.run, str(HERE / "generated/figures")], check=True)
     dest = ROOT / "results" / Path(x.run).name; dest.mkdir(parents=True, exist_ok=True)
-    for f in ("metrics.json", "report.md", "manifest.json", "runs.jsonl", "recoveries.jsonl"):
-        shutil.copy(Path(x.run) / f, dest / f)
+    if dest.resolve() != Path(x.run).resolve():              # a published run is already in results/
+        for f in ("metrics.json", "report.md", "manifest.json", "runs.jsonl", "recoveries.jsonl"):
+            shutil.copy(Path(x.run) / f, dest / f)
     (HERE / "generated").mkdir(exist_ok=True)
-    (HERE / "generated/results.tex").write_text(section(M))
-    (HERE / "generated/abstract_results.tex").write_text("Results of the pilot are reported in Section~\\ref{sec:results}.")
-    print("Results section, figures and data copied. Now rebuild the paper.")
+    (HERE / "generated/draft_results.tex").write_text(section(M))
+    print("Draft written to paper/generated/draft_results.tex. Check it, then move what you need into the paper.")
 
 
 if __name__ == "__main__":

@@ -10,4 +10,5 @@ paper/*.fdb_latexmk
 paper/*.blg
 paper/*.bbl
 paper/*.out
-poster/build/
+paper/generated/
+poster/src/__pycache__/
