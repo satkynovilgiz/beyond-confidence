@@ -103,7 +103,7 @@ Model names the faulty step:      3.6% (chance 13.7%)
 Break-even accuracy:              57%
 ```
 
-`pytest` runs all 104 tests, which also check this page against the data.
+`pytest` runs all 103 tests, which also check this page against the data.
 
 ### 2. Repeat the experiment: free GPU, several hours
 
@@ -134,7 +134,7 @@ poster/       A0 and LinkedIn posters, with their source
 figures/      charts and their code
 assets/       diagrams on this page and their code
 docs/         protocol, decision log, novelty analysis, run guide
-tests/        104 tests
+tests/        103 tests
 ```
 
 ## Limitations

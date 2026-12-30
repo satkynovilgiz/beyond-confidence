@@ -38,7 +38,7 @@ def test_recorded_files_are_unchanged():
     assert hashlib.sha256(gzip.decompress((RUN / "recoveries.jsonl.gz").read_bytes())).hexdigest() == m["recoveries_sha256"]
 
 
-@pytest.mark.parametrize("page", [p for p in ROOT.rglob("*.md") if not {"runs", ".venv", "node_modules"} & set(p.relative_to(ROOT).parts)], ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("page", [p for p in sorted(ROOT.rglob("*.md")) if not any(x == "runs" or x.startswith(".") for x in p.relative_to(ROOT).parts)], ids=lambda p: str(p.relative_to(ROOT)))
 def test_local_links_work(page):
     for link in re.findall(r"(?:\]\(|href=\"|src=\")([^)\"#]+)", page.read_text(encoding="utf-8")):
         if not link.startswith(("http", "mailto")):
