@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Beyond Confidence: poster</title>
+<style>
+$fonts@page{size:1189mm 841mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#17191C;--accent:#0F6B54;--grey:#62676E;--line:#C9CDD1}
+html,body{width:1189mm;height:841mm;overflow:hidden}
+body{background:#fff;color:var(--ink);font:400 9.8mm/1.38 Inter,"DejaVu Sans",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,.say,.big{font-family:"Inter Display",Inter,sans-serif;font-weight:500}
+b{font-weight:500;color:var(--ink)}
+header{position:absolute;top:40mm;left:44mm;right:44mm;display:flex;justify-content:space-between;align-items:flex-start;font-size:13mm;line-height:1.32}
+h1{font-size:21mm;line-height:1.1;letter-spacing:-.4mm;margin-bottom:2mm}
+header .g{color:var(--grey)}
+.r{display:flex;gap:26mm;align-items:flex-start}
+.logo{height:34mm}.logo img{height:100%;display:block}
+.say{position:absolute;top:104mm;left:41.5mm;font-size:52mm;line-height:1.1;letter-spacing:-1.5mm;font-weight:500}
+main{position:absolute;top:247mm;left:44mm;right:44mm;height:510mm;display:grid;grid-template-columns:250mm 525mm 250mm;grid-template-rows:308mm 180mm;row-gap:22mm;justify-content:space-between}
+.col{display:flex;flex-direction:column;justify-content:space-between}
+h2{font-size:15.4mm;line-height:1.16;letter-spacing:-.2mm;margin-bottom:6.5mm}
+p{color:var(--grey)}
+.say2{margin-top:5mm}
+.nums{display:grid;grid-template-columns:150mm 206mm 1fr;gap:18mm}
+.big{font-size:44mm;line-height:.95;letter-spacing:-1.6mm;margin-bottom:5mm}
+.nums p{font-size:9.8mm;line-height:1.32}
+.two{display:grid;grid-template-columns:243mm 243mm;justify-content:space-between}
+.mid svg{width:100%;height:auto;display:block}
+.note{font-size:8.9mm;line-height:1.35;margin-top:2mm}
+.key{display:flex;gap:9mm;font-size:9.2mm;color:var(--grey);margin:-2.5mm 0 3mm}
+.key i{display:inline-block;width:5.4mm;height:5.4mm;margin-right:2.4mm;border-radius:50%}
+.sm{display:flex;gap:9mm;align-items:flex-start}.sm .big{font-size:30mm;margin:0;letter-spacing:-.8mm;white-space:nowrap}
+footer{position:absolute;left:44mm;right:44mm;top:771mm;display:grid;grid-template-columns:395mm 395mm auto;justify-content:space-between;font-size:6.9mm;line-height:1.36;color:var(--grey)}
+.qr{display:flex;gap:7mm;align-items:flex-end;text-align:right;font-size:8.9mm;line-height:1.3}.qr svg{width:44mm;height:44mm;display:block}
+</style>
+<header><div><h1>Beyond Confidence</h1><div class="g">Adaptive Verification and Error Recovery in Autonomous LLM Agents</div></div>
+<div class="r"><div><b>Ilgiz Satkynov</b><div class="g">Cohere Labs Community</div></div>$logo</div></header>
+<div class="say">Knowing where an AI agent failed<br>is not always worth the cost of finding out.</div>
+<main>
+<div class="col">
+<section><h2>One wrong result can sink a run</h2>$example
+<p class="say2">A recorded run about a lamp workshop. Without a fault, <b>$clean%</b> of runs succeed. With one, <b>$faulty%</b>.</p></section>
+<section><h2>Restart, or pay for a diagnosis?</h2>$choice</section>
+</div>
+<div class="col mid">
+<div class="nums">
+<div><div class="big">$right%</div><p>of diagnoses named the faulty step. Chance is $chance%.</p></div>
+<div><div class="big">$primary</div><p>percentage points of success, against warned restarts of equal token cost. 95% interval $primary_ci.</p></div>
+<div><div class="big" style="color:var(--accent)">$even%</div><p>accuracy needed to match a restart. Estimate, 95% interval $even_ci.</p></div>
+</div>
+<section><h2 style="margin-bottom:0">A diagnosis pays only when it is accurate</h2><p style="margin-bottom:3mm">Gain over a restart, in points. Dot: measured on $fails failures. Line: estimated from $known, with 95% interval.</p>$accuracy_chart</section>
+</div>
+<div class="col">
+<section><h2>Why a diagnosis can hurt</h2>$waffle
+<p class="say2"><b>It is often wrong.</b> Only $hit of $known were right. In $answer, the model blamed no step, only the answer.</p>
+<p class="say2"><b>It costs tokens.</b> $price on average, $share% of a restart.</p>
+<p class="say2"><b>It can mislead.</b> Even a correct pointer quotes the wrong number, and some agents reused it.</p></section>
+<section><h2>The accuracy it needs to pay</h2><p style="margin:-2mm 0 5mm">Theory, with assumed success rates.</p>$theory</section>
+</div>
+<section><h2>The experiment</h2>$pipeline</section>
+<div class="two mid">
+<section><h2>The best help depends on the fault</h2><div class="key"><span><i style="background:#D3D6D9"></i>No note</span><span><i style="background:#9BA0A6"></i>Warning</span><span><i style="background:var(--accent)"></i>Pointer to the step</span></div>$faults_chart
+<p class="note">Measured success, starting just before the fault.</p></section>
+<section><h2 style="margin-bottom:3mm">No usable policy clearly won</h2>$policies_chart
+<p class="note">Measured, 95% intervals. *Told the true step.</p></section>
+</div>
+<div>
+<section><h2>Our own policy lost to a restart</h2><div class="sm"><div class="big">$gate</div><p>points of utility.<br>95% interval $gate_ci.</p></div></section>
+<section style="margin-top:20mm"><p><b>Limits.</b> One model, short synthetic tasks, injected faults.</p><p style="margin-top:4mm"><b>Next.</b> Better diagnosis tools, natural failures.</p></section>
+</div>
+</main>
+<footer><div>Zhang et al., Which Agent Causes Task Failures and When?, ICML 2025. Huang et al., Large Language Models Cannot Self-Correct Reasoning Yet, ICLR 2024. Yang et al., EDGAR, arXiv:2612.05065, 2026. Yang et al., Qwen3 Technical Report, arXiv:2505.09388, 2025. Howard, Information Value Theory, IEEE Trans. SSC, 1966.</div>
+<div>Preprint, not peer reviewed. Qwen3-14B, $calls model calls, $tokens tokens. Utility is success minus 0.02 per 1,000 tokens. Claude, an AI system by Anthropic, assisted with the literature search, decision model, protocol, code, experiment, analysis, figures and drafting. The author is responsible for the work. “Cohere Labs Community” states community affiliation, not endorsement, employment, funding or review by Cohere or Cohere Labs.</div>
+<div class="qr"><div><b>Paper, code and data</b><br>github.com/satkynovilgiz/<br>beyond-confidence</div>$qr</div></footer></html>
