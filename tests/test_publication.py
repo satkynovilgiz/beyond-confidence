@@ -43,3 +43,31 @@ def test_local_links_work(page):
     for link in re.findall(r"(?:\]\(|href=\"|src=\")([^)\"#]+)", page.read_text(encoding="utf-8")):
         if not link.startswith(("http", "mailto")):
             assert (page.parent / link).exists(), link
+
+
+def test_poster_charts_show_the_data():
+    chart = {p.stem: p.read_text(encoding="utf-8") for p in (ROOT / "poster" / "src" / "charts").glob("*.svg")}
+    P = M["policies"]
+    for key in ("restart", "restart_with_warning", "value_gate", "diagnose_top1", "reconsider", "redo_last_step", "oracle_location"):
+        assert f">{P[key]['tokens'] / 1000:.1f}k<" in chart["policies"], key
+    for key, v in M["depth"].items():
+        if "just before fault" in key:
+            assert f">{100 * v[0]:.0f}%<" in chart["faults"], key
+    for name in ("accuracy", "accuracy_social"):
+        assert f"{100 * M['break_even']['all']['estimate']:.0f}% breaks even" in chart[name]
+        assert signed(P["diagnose_top1"]["utility_minus_restart"][0]) in chart[name]
+
+
+def test_poster_files_have_the_promised_size():
+    box = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)", (ROOT / "poster" / "poster_A0_landscape.pdf").read_bytes())
+    assert [round(float(v) * 25.4 / 72) for v in box.groups()] == [1189, 841]
+    for name, size in (("poster_A0_landscape.png", (14042, 9933)), ("poster_linkedin.png", (2160, 2700))):
+        assert struct.unpack(">II", (ROOT / "poster" / name).read_bytes()[16:24]) == size, name
+
+
+def test_analysis_reproduces_the_published_numbers(monkeypatch, tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import reproduce
+    monkeypatch.setattr(reproduce, "OUT", tmp_path / "again")
+    monkeypatch.setattr(sys, "argv", ["reproduce.py"])
+    assert reproduce.main() == 0
