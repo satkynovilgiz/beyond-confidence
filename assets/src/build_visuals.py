@@ -1,5 +1,5 @@
-"""Draw the README banner, architecture and method diagrams. Needs Chrome or Chromium and the Inter font.
-Usage: python assets/src/build_visuals.py"""
+"""Draw the README banner, architecture and method diagrams: one ink, greys and one accent.
+Needs Chrome or Chromium and the Inter font. Usage: python assets/src/build_visuals.py"""
 import os
 import shutil
 import subprocess
@@ -8,145 +8,99 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 CHROME = os.environ.get("CHROME") or next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chromium-browser"))), None)
-NAVY, TEAL, CYAN, ORANGE, RUST, GREY = "#14305E", "#1B8A7A", "#4FC3D9", "#D9782D", "#A8480F", "#566274"
-KEPT, FAULT, TAINT, REDO = "#CFE8E4", ORANGE, "#FBE3D2", NAVY
+INK, ACCENT, GREY, MID, PALE = "#17191C", "#0F6B54", "#62676E", "#9BA0A6", "#D3D6D9"
+# k kept, f faulty, t built on the fault, r done again
+LOOK = {"k": ("#fff", MID, INK), "f": (INK, INK, "#fff"), "t": (PALE, PALE, INK), "r": (ACCENT, ACCENT, "#fff")}
 
 
-def text(x, y, s, size=24, fill=NAVY, weight=400, anchor="start", extra=""):
+def text(x, y, s, size=24, fill=INK, weight=400, anchor="start", extra=""):
     return f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}" {extra}>{s}</text>'
 
 
-def rect(x, y, w, h, fill="#fff", stroke="none", r=8, sw=2, extra=""):
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" {extra}/>'
+def line(x1, y1, x2, y2, col=INK, w=1.6):
+    return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{col}" stroke-width="{w}"/>'
 
 
-def line(x1, y1, x2, y2, col=NAVY, w=3, arrow=True, dash=""):
-    m = f'marker-end="url(#a{col[1:]})"' if arrow else ""
-    return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{col}" stroke-width="{w}" {m} stroke-dasharray="{dash}"/>'
+def arrow(x1, y1, x2, y2, col=INK):
+    dx, dy = (9, 0) if y1 == y2 else (0, 9)
+    return line(x1, y1, x2, y2, col) + f'<path d="M{x2 - dx - dy * .6} {y2 - dy - dx * .6}L{x2} {y2}L{x2 - dx + dy * .6} {y2 - dy + dx * .6}" fill="none" stroke="{col}" stroke-width="1.6"/>'
 
 
-def strip(x, y, states, w=52, h=40, gap=12, numbers=True, size=22):
-    """Trajectory strip: k kept, f faulty, t built on the fault, r redone, g redone with a pointer, o open."""
-    look = {"k": (KEPT, TEAL, NAVY), "f": (FAULT, RUST, "#231005"), "t": (TAINT, ORANGE, RUST), "r": (REDO, REDO, "#fff"),
-            "g": (TEAL, TEAL, "#fff"), "o": ("none", "#6F89B5", "#fff")}
-    out = []
+def steps(x, y, states, d=44, gap=12):
+    out = ""
     for i, s in enumerate(states):
-        f, st, tx = look[s]
-        px = x + i * (w + gap)
-        if i:
-            out.append(line(px - gap, y + h / 2, px, y + h / 2, "#93A0B3", 3, False))
-        out.append(rect(px, y, w, h, f, st, 8, 2.5))
-        if numbers:
-            out.append(text(px + w / 2, y + h / 2 + size * .36, i + 1, size, tx, 600, "middle"))
-    return "".join(out)
-
-
-def stage(x, y, w, h, n, title, col):
-    return (rect(x, y, w, h, "#fff", col, 18, 3, 'stroke-dasharray="11 8"') + f'<circle cx="{x + 38}" cy="{y + 42}" r="19" fill="{col}"/>'
-            + text(x + 38, y + 51, n, 25, "#fff", 700, "middle") + text(x + 70, y + 51, title, 28, col, 700))
-
-
-def svg(w, h, body, bg="#fff"):
-    marks = "".join(f'<marker id="a{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
-                    for c in (NAVY, TEAL, ORANGE, RUST, GREY, CYAN))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="Inter, DejaVu Sans, sans-serif">'
-            f'<defs>{marks}<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0D2247"/><stop offset="1" stop-color="#1A3F73"/></linearGradient></defs>{rect(0, 0, w, h, bg, r=0)}{body}</svg>')
+        f, st, tx = LOOK[s]
+        cx = x + i * (d + gap) + d / 2
+        out += f'<circle cx="{cx}" cy="{y + d / 2}" r="{d / 2 - 1}" fill="{f}" stroke="{st}" stroke-width="2"/>' + text(cx, y + d / 2 + 8, i + 1, 22, tx, 500, "middle")
+    return out
 
 
 def banner():
-    b = [text(80, 142, "Beyond Confidence", 86, "#fff", 700, extra='letter-spacing="-2"'),
-         text(82, 204, "Adaptive Verification and Error Recovery", 35, "#CFE9F1"), text(82, 250, "in Autonomous LLM Agents", 35, "#CFE9F1"),
-         f'<rect x="82" y="306" width="70" height="6" rx="3" fill="{CYAN}"/>',
-         text(82, 366, "Ilgiz Satkynov", 30, "#fff", 600), text(82, 406, "Cohere Labs Community", 27, "#CFE9F1")]
-    x0 = 985
-    b.append(text(x0, 92, "An agent fails at step 3", 25, "#fff", 600))
-    b.append(strip(x0, 112, "kkfttt", 70, 52, 14, size=25))
-    for i, (s, name) in enumerate((("rrrrrr", "Restart"), ("kkgggg", "Diagnose, and get it right"), ("kkftrr", "Diagnose, and miss it"))):
-        y = 236 + i * 88
-        if s[0] == "r":
-            for j in range(6):
-                b.append(rect(x0 + j * 84, y, 70, 32, "#fff", "#fff", 7) + (line(x0 + j * 84 - 14, y + 16, x0 + j * 84, y + 16, "#93A0B3", 3, False) if j else ""))
-        else:
-            b.append(strip(x0, y, s, 70, 32, 14, False) if "r" not in s else strip(x0, y, s[:4], 70, 32, 14, False)
-                     + "".join(line(x0 + j * 84 - 14, y + 16, x0 + j * 84, y + 16, "#93A0B3", 3, False) + rect(x0 + j * 84, y, 70, 32, "#fff", "#fff", 7) for j in (4, 5)))
-        b.append(text(x0, y - 12, name, 23, "#CFE9F1"))
-    return 1600, 470, "".join(b), "url(#bg)"
+    say = 'letter-spacing="-2.6"'
+    return 1600, 480, (text(0, 34, "Beyond Confidence", 34, INK, 500) + text(0, 76, "Adaptive Verification and Error Recovery in Autonomous LLM Agents", 26, GREY)
+                       + text(1600, 34, "Ilgiz Satkynov", 26, INK, 500, "end") + text(1600, 76, "Cohere Labs Community", 26, GREY, 400, "end")
+                       + text(-5, 238, "Knowing where an AI agent failed is", 84, INK, 500, extra=say)
+                       + text(-5, 338, "not always worth the cost of finding out.", 84, INK, 500, extra=say)
+                       + steps(0, 416, "kkfttt") + text(362, 446, "good steps, a silent fault, and work built on it", 23, GREY))
 
 
 def architecture():
-    b = []
-    def box(x, y, w, h, title, lines, col=NAVY, fill="#F3F6FB", code=None):
-        b.append(rect(x, y, w, h, fill, col, 12, 2) + text(x + 20, y + 38, title, 25, col, 700))
-        for i, s in enumerate(lines):
-            b.append(text(x + 20, y + 72 + i * 31, s, 23))
-        if code:
-            b.append(text(x + 20, y + h - 18, code, 21, GREY, 400, extra='font-family="DejaVu Sans Mono, monospace"'))
-    b.append(stage(20, 20, 470, 560, "A", "Tasks and faults", NAVY))
-    box(48, 96, 414, 190, "72 synthetic tasks", ["24 maths, 24 science, 24 planning", "Each has one exact answer"], code="envs.py")
-    box(48, 316, 414, 236, "5 runs of each task", ["1 clean run", "4 with one silent wrong tool result:", "early or late, one-time or repeating"], ORANGE, "#FDF3EC", "envs.py")
-    b.append(stage(565, 20, 470, 560, "B", "Agent and model", TEAL))
-    box(593, 96, 414, 190, "Tool-using agent", ["Thought, action, tool result", "Up to 12 steps"], TEAL, "#EDF7F5", "agent.py")
-    box(593, 316, 414, 236, "Language model", ["Qwen3-14B, 4-bit, on vLLM", "Every call saved, so a run", "can stop and continue"], TEAL, "#EDF7F5", "providers.py, runner.py")
-    b.append(line(790, 290, 790, 312, TEAL) + line(815, 312, 815, 290, TEAL))
-    b.append(stage(1110, 20, 470, 560, "C", "Recovery laboratory", NAVY))
-    box(1138, 96, 414, 190, "Exact checker", ["272 failed runs found", "90 studied, 30 in each domain"], NAVY, code="runner.py")
-    box(1138, 316, 414, 236, "Diagnose, then replay", ["One diagnosis of each failure", "New attempts from every step,", "with and without notes"], NAVY, code="runner.py")
-    b.append(line(1345, 290, 1345, 312))
-    b.append(line(494, 190, 559, 190) + line(1039, 190, 1104, 190))
-    b.append(stage(20, 650, 1560, 250, "D", "Analysis", TEAL))
-    b.append(line(1345, 584, 1345, 644))
-    cells = [("Recorded data", ["runs.jsonl", "recoveries.jsonl.gz"], "results/"), ("Replay of policies", ["12 ways to recover,", "all tokens charged"], "policies.py"),
-             ("Statistics", ["95% intervals from", "resampling tasks"], "analyze.py"), ("Paper", ["Same numbers in tables,", "figures and text"], "paper/")]
-    for i, (t, l, c) in enumerate(cells):
-        x = 48 + i * 384
-        box(x, 718, 352, 160, t, l, TEAL, "#EDF7F5", c)
+    b = ""
+    cols = (("Tasks and faults", "envs.py", ("72 tasks in maths, science", "and planning"), ("5 runs each: 1 clean, 4 with", "one silent wrong tool result")),
+            ("Agent and model", "agent.py, providers.py", ("Thought, action, tool result,", "up to 12 steps"), ("Qwen3-14B on vLLM, with", "every call saved")),
+            ("Recovery laboratory", "runner.py", ("An exact checker finds", "272 failures; 90 are studied"), ("One diagnosis each, then new", "attempts from every step")))
+    for i, (t, code, p, q) in enumerate(cols):
+        x = i * 560
+        b += line(x, 2, x + 480, 2) + text(x, 48, t, 32, INK, 500) + text(x, 84, code, 22, GREY)
+        for j, para in enumerate((p, q)):
+            b += "".join(text(x, 142 + j * 88 + k * 34, s, 25) for k, s in enumerate(para))
         if i:
-            b.append(line(x - 30, 798, x - 4, 798, TEAL))
-    return 1600, 920, "".join(b), "#fff"
+            b += arrow(x - 62, 40, x - 18, 40, ACCENT)
+    b += arrow(1360, 292, 1360, 344, ACCENT) + line(0, 366, 1600, 366) + text(0, 412, "Analysis", 32, INK, 500)
+    for i, (t, s, code) in enumerate((("Recorded data", "every attempt", "results/"), ("Policies", "12 ways to recover", "policies.py"),
+                                      ("Statistics", "95% intervals over tasks", "analyze.py"), ("Paper and poster", "the same numbers", "paper/, poster/"))):
+        x = i * 420
+        b += text(x, 474, t, 25, INK, 500) + text(x, 508, s, 25) + text(x, 542, code, 22, GREY)
+        if i:
+            b += arrow(x - 70, 466, x - 26, 466, ACCENT)
+    return 1600, 552, b
 
 
 def method():
-    b = [stage(20, 20, 1560, 190, "1", "Take a failed run whose fault is known", ORANGE)]
-    b.append(strip(90, 104, "kkfttt", 100, 58, 26, size=26))
-    b.append(line(820, 133, 866, 133, RUST) + rect(874, 104, 200, 58, "#fff", RUST, 10, 2.5) + text(974, 142, "Wrong answer", 25, RUST, 600, "middle"))
-    for i, (f, st, s) in enumerate(((KEPT, TEAL, "Good step"), (FAULT, RUST, "Silent wrong tool result"), (TAINT, ORANGE, "Built on the wrong result"))):
-        b.append(rect(1140, 76 + i * 42, 34, 26, f, st, 6, 2) + text(1190, 98 + i * 42, s, 24))
-    b.append(line(570, 214, 570, 256))
-    b.append(stage(20, 262, 1090, 560, "2", "Try again from every step", NAVY))
-    rows = ["rrrrrr", "krrrrr", "kkrrrr", "kkfrrr", "kkftrr", "kkfttr", "kkfttt"]
-    lab = ["Restart", "Keep 1", "Keep 1 and 2", "Keep 1 to 3", "Keep 1 to 4", "Keep 1 to 5", "Keep all"]
-    for i, (r, l) in enumerate(zip(rows, lab)):
-        y = 344 + i * 65
-        if i == 2:
-            b.append(rect(44, y - 10, 636, 60, "#EDF7F5", TEAL, 10, 2))
-        b.append(text(60, y + 28, l, 24, NAVY, 600 if i in (0, 2) else 400) + strip(258, y, r, 56, 40, 12))
-    b.append(text(720, 502, "Fault gone,", 24, TEAL, 700) + text(720, 532, "good work saved", 24, TEAL, 700))
-    b.append(line(714, 494, 686, 494, TEAL))
-    b.append(text(720, 360, "Dark blue steps", 24, NAVY, 700) + text(720, 391, "are done again", 24))
-    b.append(text(720, 590, "Every start is tried with", 24, NAVY, 700))
-    for i, (s, t) in enumerate((("no note", "#fff"), ("a general warning", "#fff"), ("a pointer to one step", "#fff"))):
-        b.append(rect(720, 610 + i * 56, 350, 44, t, NAVY, 22, 2) + text(895, 640 + i * 56, s, 24, NAVY, 400, "middle"))
-    b.append(line(1114, 540, 1156, 540))
-    b.append(stage(1162, 262, 418, 560, "3", "Compare fairly", TEAL))
-    y = 368
-    for t, ls in (("Same attempts", ["Every policy is scored on", "the same recorded attempts"]), ("Same price", ["Diagnosis tokens are paid for;", "rivals get equal tokens"]),
-                  ("Any accuracy", ["The fault is known, so a", "locator that is right 0% to", "100% of the time can be", "replayed"])):
-        b.append(f'<rect x="1190" y="{y - 24}" width="6" height="{34 + 31 * len(ls)}" rx="3" fill="{TEAL}"/>' + text(1212, y, t, 25, TEAL, 700))
-        for i, s in enumerate(ls):
-            b.append(text(1212, y + 33 + i * 31, s, 23))
-        y += 72 + 31 * len(ls)
-    return 1600, 842, "".join(b), "#fff"
+    b = line(0, 2, 1600, 2) + text(0, 48, "1", 32, GREY, 500) + text(40, 48, "Take a failed run whose fault is known", 32, INK, 500) + steps(40, 82, "kkfttt", 50, 14)
+    for i, (s, t) in enumerate((("k", "good step"), ("f", "silent wrong tool result"), ("t", "built on the wrong result"))):
+        f, st, _ = LOOK[s]
+        x = (560, 730, 1040)[i]
+        b += f'<circle cx="{x}" cy="107" r="10" fill="{f}" stroke="{st}" stroke-width="2"/>' + text(x + 22, 115, t, 24, GREY)
+    b += line(0, 180, 1020, 180) + text(0, 226, "2", 32, GREY, 500) + text(40, 226, "Try again from every step", 32, INK, 500)
+    for i, (r, t) in enumerate((("rrrrrr", "Restart"), ("krrrrr", "Keep 1"), ("kkrrrr", "Keep 1 and 2"), ("kkfrrr", "Keep 1 to 3"), ("kkftrr", "Keep 1 to 4"), ("kkfttr", "Keep 1 to 5"), ("kkfttt", "Keep all"))):
+        y = 258 + i * 58
+        b += text(40, y + 31, t, 24, ACCENT if i == 2 else INK, 500 if i == 2 else 400) + steps(232, y, r)
+    b += text(610, 405, "Fault gone, good work saved", 24, ACCENT, 500)
+    b += f'<circle cx="620" cy="280" r="10" fill="{ACCENT}"/>' + text(642, 288, "done again", 24, GREY)
+    b += text(610, 500, "Every start is tried with", 24, INK, 500) + "".join(text(610, 538 + i * 36, s, 24, GREY) for i, s in enumerate(("no note", "a general warning", "a pointer to one step")))
+    x = 1100
+    b += line(x, 180, 1600, 180) + text(x, 226, "3", 32, GREY, 500) + text(x + 40, 226, "Compare fairly", 32, INK, 500)
+    y = 290
+    for t, ls in (("Same attempts", ("Every policy is scored on", "the same recorded attempts.")), ("Same price", ("Diagnosis tokens are paid for,", "and rivals get equal tokens.")),
+                  ("Any accuracy", ("The fault is known, so a diagnosis", "that is right 0% to 100% of the", "time can be replayed."))):
+        b += text(x + 40, y, t, 24, INK, 500) + "".join(text(x + 40, y + 36 + i * 33, s, 24, GREY) for i, s in enumerate(ls))
+        y += 72 + 33 * len(ls)
+    return 1600, 660, b
 
 
 def main():
-    for name, draw in (("banner", banner), ("architecture", architecture), ("method", method)):
-        w, h, body, bg = draw()
+    pad = 40
+    for draw in (banner, architecture, method):
+        w, h, body = draw()
+        W, H = w + 2 * pad, h + 2 * pad
+        page = (f'<!doctype html><meta charset=utf-8><style>body{{margin:0}}svg{{display:block}}</style><svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
+                f'viewBox="{-pad} {-pad} {W} {H}" font-family="Inter, DejaVu Sans, sans-serif"><rect x="{-pad}" y="{-pad}" width="{W}" height="{H}" fill="#fff"/>{body}</svg>')
         with tempfile.TemporaryDirectory() as d:
-            page = Path(d) / "p.html"
-            page.write_text(f"<!doctype html><meta charset=utf-8><style>body{{margin:0}}svg{{display:block}}</style>{svg(w, h, body, bg)}", encoding="utf-8")
+            f = Path(d) / "p.html"
+            f.write_text(page, encoding="utf-8")
             subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2",
-                            f"--window-size={w},{h}", f"--screenshot={HERE / (name + '.png')}", page.as_uri()], check=True, capture_output=True)
-        print(f"assets/{name}.png")
+                            f"--window-size={W},{H}", f"--screenshot={HERE / (draw.__name__ + '.png')}", f.as_uri()], check=True, capture_output=True)
 
 
 if __name__ == "__main__":
