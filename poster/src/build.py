@@ -1,6 +1,6 @@
 """Build the posters. Every measured number is read from results/second_run/, none is typed in.
 Usage: python poster/src/build.py      (needs Chrome, poppler, the Inter font, matplotlib, pillow and segno)
-An approved logo is placed, unchanged, if it is saved as poster/src/logo.svg, logo.png or logo.webp."""
+An approved logo is placed, unchanged, if it is saved as assets/brand/logo.svg, logo.png or logo.webp."""
 import base64
 import collections
 import gzip
@@ -142,7 +142,7 @@ def theory():
 
 def logo():
     for e, mime in (("svg", "svg+xml"), ("png", "png"), ("webp", "webp")):
-        f = HERE / f"logo.{e}"
+        f = ROOT / "assets" / "brand" / f"logo.{e}"
         if f.exists():
             return f'<div class="logo"><img src="data:image/{mime};base64,{base64.b64encode(f.read_bytes()).decode()}" alt="Cohere Labs"></div>'
     return ""

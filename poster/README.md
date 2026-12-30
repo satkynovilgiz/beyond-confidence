@@ -13,6 +13,6 @@ Text and layout are in `src/poster_A0_landscape.html` and `src/poster_linkedin.h
 
 The measured numbers are read from `results/second_run/`, so they cannot differ from the recorded data.
 
-**Logo.** Save the approved file, unchanged, as `src/logo.svg` or `src/logo.png` and rebuild. It appears at the top right of both posters. No logo is included until the official file is supplied.
+**Logo.** Save the approved file, unchanged, as `assets/brand/logo.svg` or `logo.png` and rebuild. It appears at the top right of both posters. No logo is included until the official file is supplied.
 
 **Style.** White paper, one black, greys, and one green (`#0F6B54`) that marks what to look at. Inter throughout.
