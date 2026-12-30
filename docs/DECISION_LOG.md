@@ -105,6 +105,10 @@ Claude read 20 failed runs (7 arithmetic, 7 science, 6 planning, drawn at random
 
 The author asked for a visual README with diagrams, measured charts, final PDFs and reproducible experiments. Claude wrote it, drew the banner and diagrams, and added `scripts/reproduce.py`, which recomputed every published number without a difference. No logo is used, because permission has not been confirmed.
 
+## Posters, 29 December 2026
+
+The author set the content and structure of the final posters, rejected a first colourful version, and chose a minimalist direction. Claude designed and built both versions. Every measured number is read from the second run. The author reports permission to use the Cohere Labs logo; it is not shown yet, because the file at hand is the Cohere company logo.
+
 ## Problems found and fixed
 
 - A transient fault could fire again after a rollback to the step before it. A test caught this before any real run.
@@ -113,3 +117,5 @@ The author asked for a visual README with diagrams, measured charts, final PDFs 
 - Git on Windows could change line endings in the recorded runs and break their checksums. `.gitattributes` now prevents this.
 - The first draft linked CAVEAT to the wrong record. Every link in NOVELTY.md was then checked against an index.
 - The first break-even formula let a wrong diagnosis still give useful guidance. It was corrected: the accuracy needed in the example with a 20-point gain rose from 44% to 56%.
+- `paper/make_results.py` crashed on a run already in `results/`, and its output would have replaced the final results section. It now writes a draft that the paper does not load.
+- The poster looked for the logo in a different folder from the paper. Both now use `assets/brand/`.
