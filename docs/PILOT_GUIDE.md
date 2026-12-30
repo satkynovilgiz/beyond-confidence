@@ -42,7 +42,7 @@ Keep the key out of files, commits and chats. If a run stops, repeat the command
 
 ## After the run
 
-Open `report.md`, then read 20 failed runs in `runs.jsonl` by hand and confirm that each was scored correctly. Do not tune prompts on these tasks and then report the same tasks as a test.
+Open `report.md`, then read 20 failed runs in `runs.jsonl` by hand and confirm that each was scored correctly.
 
 ## Decide
 

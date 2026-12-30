@@ -1,6 +1,6 @@
 # Pilot protocol, version 0.4
 
-Written before the full run. A setup test with the real model led to version 0.4; its tasks are not part of the study. The protocol is fixed from the first full run on. The [decision log](DECISION_LOG.md) lists what changed from version 0.1 and why.
+Written before the full run. A setup test with the real model led to version 0.4; its tasks are not part of the study. The protocol is fixed from the first full run on. The reported run used software version 0.6.0, which follows this protocol; one software fault in the notes was corrected after a first full run. The [decision log](DECISION_LOG.md) lists what changed from version 0.1 and why.
 
 ## Question
 
