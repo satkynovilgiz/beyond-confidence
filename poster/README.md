@@ -9,7 +9,7 @@
 
 ## Edit
 
-Text and layout are in `src/poster_A0_landscape.html` and `src/poster_linkedin.html`, charts in `src/charts.py`. `python poster/src/build.py` rebuilds everything; add `--fast` for a quick preview. It needs Chrome, poppler and the Inter font, and `pip install matplotlib pillow segno fonttools`.
+Text and layout are in `src/poster_A0_landscape.html` and `src/poster_linkedin.html`, charts in `src/charts.py`. `python poster/src/build.py` rebuilds everything; add `--fast` for a quick preview. It needs Chrome, poppler and the Inter font, and `pip install -e ".[poster]"`.
 
 The measured numbers are read from `results/second_run/`, so they cannot differ from the recorded data.
 
